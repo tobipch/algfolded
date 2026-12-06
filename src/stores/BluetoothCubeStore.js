@@ -6,6 +6,7 @@ import {useSettingsStore} from '@/stores/SettingsStore'
 import {createSpinDetector} from '@/helpers/spin_gesture'
 import {piecesOff as countPiecesOff} from '@/helpers/cancellation'
 import {createCubeLog} from '@/helpers/cube_log'
+import {takenBackTurn} from '@/helpers/taken_back_turn'
 import {readJson, writeJson} from '@/helpers/namespaced_storage'
 
 // The diagnostic cube log (cube_log.ts) is off for everyone. "cubelog"
@@ -213,6 +214,26 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         comboPattern = comboStart
     }
 
+    // --- Turns the cube took back (QiYi, see taken_back_turn.ts) ------------
+    // When the cube reports a turn that its own state then denies, the case is
+    // also followed as if that face had turned, either way. Each entry is such
+    // an alternative virtual cube; `at` is where in solveMoves the turn would
+    // have been, so a solve through it records the alg as executed.
+    const MAX_DOUBTED = 4
+    let doubted = [] // [{turn, at, pattern}]
+
+    const doubtTurn = (rawMove) => {
+        if (phase.value !== 'solving' || !cubePattern || !solvedPattern) return
+        const remap = buildMoveRemap(useSettingsStore().store.cubeOrientation)
+        const face = moveFace(remap ? remap(rawMove) : rawMove)
+        for (const turn of [face, face + "'"]) {
+            try { doubted.push({turn, at: solveMoves.length, pattern: cubePattern.applyMove(turn)}) } catch (_) {}
+        }
+        if (doubted.length > MAX_DOUBTED) doubted = doubted.slice(-MAX_DOUBTED)
+        logEvent('doubt', {raw: rawMove})
+        checkSolved()
+    }
+
     // Cube reached solved: freeze the executed moves for alg detection and
     // finish the attempt. `combined`: the next case was finished with it.
     const finishSolve = (combined = false) => {
@@ -224,6 +245,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         lastSolveStart.value = startPattern()
         solveMoves = []
         solveMoveTimes = []
+        doubted = []
         phase.value = 'idle'
     }
 
@@ -232,6 +254,14 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (!cubePattern || !solvedPattern) return false
         if (cubePattern.isIdentical(solvedPattern)) { finishSolve(); return true }
         if (comboPattern && comboPattern.isIdentical(solvedPattern)) { finishSolve(true); return true }
+        const hit = doubted.find(d => d.pattern.isIdentical(solvedPattern))
+        if (hit) {
+            solveMoves.splice(hit.at, 0, hit.turn)
+            solveMoveTimes.splice(hit.at, 0, solveMoveTimes[hit.at - 1] ?? Date.now())
+            logEvent('doubt_solved', {turn: hit.turn})
+            finishSolve()
+            return true
+        }
         return false
     }
 
@@ -390,12 +420,22 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // QiYi cubes count time in ticks of 1/1.6 ms; MoYu reports ms.
         const ticksPerMs = /^QY-/.test(c.device?.name || '') ? 1.6 : 1
         logEvent('connect', {device: deviceName.value, lib: 'btcube-web'})
+        // The turns of one packet, until the state that closes it arrives.
+        let packetTurns = []
         subscriptions.push(c.events.moves.subscribe(event => {
             logLib(event.move, event)
+            packetTurns.push({move: event.move, cubeTimestamp: event.cubeTimestamp})
             onMove(event.move, event.cubeTimestamp != null ? event.cubeTimestamp / ticksPerMs : null)
         }))
         if (c.events.state) {
-            subscriptions.push(c.events.state.subscribe(event => logState(event.type, event.pattern)))
+            subscriptions.push(c.events.state.subscribe(event => {
+                logState(event.type, event.pattern)
+                const turns = packetTurns
+                packetTurns = []
+                const reference = solvedPattern || event.pattern
+                const taken = reference && !paused.value ? takenBackTurn(turns, reference) : null
+                if (taken) doubtTurn(taken)
+            }))
         }
         subscriptions.push(c.events.info.subscribe(event => {
             if ('battery' in event) battery.value = event.battery
@@ -686,6 +726,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         hintGesture.clear()
         solveMoves = []
         solveMoveTimes = []
+        doubted = []
         clearIdleTimer()
         computeExpectedPatterns(kpuzzle)
         initCombo(kpuzzle)
@@ -747,6 +788,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         nextScramble = null
         comboStart = null
         comboPattern = null
+        doubted = []
         carry = null
     }
 
@@ -794,6 +836,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         }
         if (comboPattern) {
             try { comboPattern = comboPattern.applyMove(move) } catch (_) {}
+        }
+        for (const d of doubted) {
+            try { d.pattern = d.pattern.applyMove(move) } catch (_) {}
         }
 
         // Reset gesture: a full 360° spin of the bottom layer re-arms the case.
@@ -849,6 +894,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 // timer.
                 solveMoves = []
                 solveMoveTimes = []
+                doubted = []
                 phase.value = 'awaiting_solve'
             }
         }

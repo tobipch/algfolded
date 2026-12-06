@@ -123,12 +123,17 @@ local `store.stats` entry instead.
   recovered from history, or guessed), every state a btcube-web cube reported
   checked against the turns received, and every arm, re-arm and solve. Ask a
   user for that file before guessing at a cube-specific bug.
+  One QiYi quirk is known from such a log: a packet names a turn while the
+  state it carries says nothing moved, and btcube-web guesses the turn back.
+  The store then also follows the case as if that face had turned
+  (`taken_back_turn.ts`) and counts it solved when either cube is.
 - **The smart cube connection has exactly one owner**, `BluetoothCubeStore`.
   Views subscribe to its `phase`, `resetSignal`, `hintSignal` and
   `tooFarFromSolved`; they never open a connection or restructure its lifecycle.
 - **Keep detection and timing logic pure.** `src/helpers/` holds the modules
   with no store or DOM dependency (`srs.js`, `alg_match.js`, `scramble_utils.js`,
-  `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`, `cube_log.ts`), and
+  `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`, `cube_log.ts`,
+  `taken_back_turn.ts`), and
   they are tested directly.
 - **Four languages.** Every user-visible string needs a key in
   `src/assets/i18n/{en,de,fr,it}.json`. There is no fallback worth shipping.
