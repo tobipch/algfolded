@@ -49,7 +49,10 @@
       "mode_flow": "Flow",
       "flow_btn_title": "Allena i casi di fila, con il successivo già in vista",
       "flow_explainer": "Un caso dopo l'altro, i quattro successivi già in vista, senza scramble in mezzo.",
-      "flow_cases": "Casi per serie"
+      "flow_cases": "Casi per serie",
+      "flow_random": "Ordine casuale",
+      "flow_order_weighted": "Ogni caso selezionato esce una volta per serie, finché ce ne sono abbastanza. I casi in cui sei più lento escono più spesso, quando un caso ha {n} tempi.",
+      "flow_order_random": "Ogni caso selezionato esce una volta per serie, finché ce ne sono abbastanza, tutti con la stessa probabilità."
     },
     "presets": {
       "presets": "Preimpostazioni",

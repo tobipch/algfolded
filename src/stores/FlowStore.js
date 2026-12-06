@@ -53,6 +53,7 @@ export const useFlowStore = defineStore('flow', () => {
     const auth = useAuthStore()
 
     const caseCount = ref(1)
+    const randomOrder = ref(false)      // every case equally likely, no weighting
     const tracked = ref(false)          // a smart cube was connected at start
     const active = ref(false)
     const finished = ref(false)
@@ -188,11 +189,21 @@ export const useFlowStore = defineStore('flow', () => {
     // gets them. Passing the keys on screen as `avoid` keeps a case from
     // appearing twice in view; with a selection smaller than that the picker
     // falls back on its own.
+    // A case comes up once per run, as long as the selection has enough of
+    // them; a run longer than the selection starts another round once every
+    // case has had its turn. The round starts at this index of the queue.
+    let roundStart = 0
+
     const fillQueue = () => {
         const want = Math.min(caseCount.value, caseIndex.value + VISIBLE_CASES)
         while (queue.value.length < want) {
             const inView = queue.value.slice(caseIndex.value)
-            const avoid = new Set(inView.map(c => c.key))
+            const inRound = new Set(queue.value.slice(roundStart).map(c => c.key))
+            if (session.store.keys.every(k => inRound.has(k))) {
+                roundStart = queue.value.length
+                inRound.clear()
+            }
+            const avoid = new Set([...inRound, ...inView.map(c => c.key)])
             const labels = new Set(inView.map(c => algset.caseLabel(c.key)))
             let next = null
             // Two different cases can carry the same label (the same letter
@@ -200,7 +211,7 @@ export const useFlowStore = defineStore('flow', () => {
             // them apart that just reads as a duplicate, so try a few times for
             // a distinct one before settling for the repeat.
             for (let attempt = 0; attempt < 4; attempt++) {
-                next = session.commitCase(avoid)
+                next = session.commitCase(avoid, {uniform: randomOrder.value})
                 if (!next) break
                 avoid.add(next.key)
                 if (!labels.has(algset.caseLabel(next.key))) break
@@ -226,13 +237,16 @@ export const useFlowStore = defineStore('flow', () => {
         armCurrent(now)
     }
 
-    const start = ({cases: count, tracked: isTracked}, now = Date.now()) => {
+    /** @param {{cases: number, tracked: boolean, random?: boolean}} options @param {number} [now] */
+    const start = ({cases: count, tracked: isTracked, random = false}, now = Date.now()) => {
         caseCount.value = Math.max(1, Math.floor(count) || 1)
+        randomOrder.value = !!random
         tracked.value = !!isTracked
         selection.value = selectionSignature(session.store.keys)
         active.value = true
         finished.value = false
         queue.value = []
+        roundStart = 0
         caseIndex.value = 0
         records.value = []
         caseTimes.value = []
@@ -385,6 +399,7 @@ export const useFlowStore = defineStore('flow', () => {
         active.value = false
         finished.value = false
         queue.value = []
+        roundStart = 0
         caseIndex.value = 0
         records.value = []
         caseTimes.value = []

@@ -3,7 +3,7 @@ import {computed, reactive, ref, watch} from "vue";
 import {random_element} from "@/helpers/helpers";
 import {makeScramble, displayAlg} from "@/helpers/scramble_utils"
 import {detectAlg, normalizeMoves} from "@/helpers/alg_match"
-import {updateEma, caseWeight, weightedRandomPick, median} from "@/helpers/srs"
+import {updateEma, caseWeight, weightedRandomPick, median, MIN_SOLVES_WEIGHTED} from "@/helpers/srs"
 import {useSettingsStore} from "@/stores/SettingsStore"
 import {useAlgsetStore} from "@/stores/AlgsetStore"
 import {useSolveSyncStore} from "@/stores/SolveSyncStore"
@@ -151,7 +151,9 @@ export const useSessionStore = defineStore('session', () => {
 
     // Pick a single key honoring recap mode, cooldown and the `avoid` set.
     // Returns null only when no admissible key exists (recap exhausted).
-    const chooseKey = (avoid = new Set()) => {
+    // `uniform`: every admissible case equally likely, no weighting.
+    /** @param {Set<string>} [avoid] @param {{uniform?: boolean}} [options] */
+    const chooseKey = (avoid = new Set(), {uniform = false} = {}) => {
         if (store.keys.length === 0) return null
         if (store.mode === 'recap') {
             const zero = casesWithZeroCount.value
@@ -163,10 +165,13 @@ export const useSessionStore = defineStore('session', () => {
         let candidates = store.keys.filter(k => !recentSet.has(k) && !avoid.has(k))
         if (candidates.length === 0) candidates = store.keys.filter(k => !avoid.has(k))
         if (candidates.length === 0) candidates = store.keys
+        if (uniform) return random_element(candidates)
 
         const settingsStore = useSettingsStore()
         if (settingsStore.store.smartSelection) {
+            // the median over the cases that are weighted by their times
             const emas = candidates
+                .filter(k => (srsData[k]?.n ?? 0) >= MIN_SOLVES_WEIGHTED)
                 .map(k => srsData[k]?.a)
                 .filter(a => a != null)
             const med = median(emas)
@@ -190,8 +195,9 @@ export const useSessionStore = defineStore('session', () => {
     }
 
     // Choose a key, record it for cooldown, and bundle it with a fresh scramble.
-    const commitCase = (avoid) => {
-        const key = chooseKey(avoid)
+    /** @param {Set<string>} [avoid] @param {{uniform?: boolean}} [options] */
+    const commitCase = (avoid, options) => {
+        const key = chooseKey(avoid, options)
         if (key == null) return null
         recentCases.value.push(key)
         if (recentCases.value.length > 3) recentCases.value.shift()

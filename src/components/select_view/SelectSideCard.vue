@@ -6,6 +6,7 @@ import {useSessionStore} from "@/stores/SessionStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useSettingsStore} from "@/stores/SettingsStore";
 import SideAccordion from "@/components/select_view/SideAccordion.vue";
+import {MIN_SOLVES_WEIGHTED} from "@/helpers/srs";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
@@ -23,6 +24,10 @@ const mode = computed({
   set: (m) => { session.store.mode = m },
 })
 const isFlow = computed(() => mode.value === 'flow')
+
+// How flow picks its cases, said in words: weighting nobody is told about
+// reads as some cases coming up far more often for no reason.
+const flowWeighted = computed(() => settings.store.smartSelection && !settings.store.flowRandom)
 
 const flowCases = computed({
   get: () => settings.store.flowCases,
@@ -101,6 +106,24 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
               tabindex="-1" @keydown.space.prevent=""
               v-model.number="flowCases">
         </div>
+        <!-- without smart selection there is no weighting to switch off -->
+        <div v-if="settings.store.smartSelection" class="form-check form-switch my-1">
+          <input
+              class="form-check-input"
+              type="checkbox"
+              role="switch"
+              id="flowRandomSwitch"
+              tabindex="-1" @keydown.space.prevent=""
+              v-model="settings.store.flowRandom">
+          <label class="form-check-label small" for="flowRandomSwitch">
+            {{ $t("select.flow_random") }}
+          </label>
+        </div>
+        <p class="text-muted small my-1 flow-order-hint">
+          {{ flowWeighted
+              ? $t("select.flow_order_weighted", {n: MIN_SOLVES_WEIGHTED})
+              : $t("select.flow_order_random") }}
+        </p>
       </template>
 
       <button

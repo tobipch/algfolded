@@ -49,7 +49,10 @@
       "mode_flow": "Flow",
       "flow_btn_title": "Drill cases back to back, the next one already in view",
       "flow_explainer": "One case after another, the next four already in view, no scramble in between.",
-      "flow_cases": "Cases per run"
+      "flow_cases": "Cases per run",
+      "flow_random": "Random order",
+      "flow_order_weighted": "Each selected case comes up once per run, as long as there are enough. Cases you are slower at are picked more often, once a case has {n} times.",
+      "flow_order_random": "Each selected case comes up once per run, as long as there are enough, all equally likely."
     },
     "presets": {
       "presets": "Presets",

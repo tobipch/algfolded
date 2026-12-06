@@ -81,6 +81,10 @@ Per-solve history still goes through `recordSolve` and nowhere else.
 weighting (`src/helpers/srs.js`: per-case EMA, `caseWeight`,
 `weightedRandomPick`), a recency cooldown, the zero-count-first rule, and the
 recap mode. Anything that needs a case asks them; do not write a second picker.
+A case is weighted by its times only from `MIN_SOLVES_WEIGHTED` solves on;
+before that it counts as unseen. `{uniform: true}` skips the weighting (flow's
+"Random order"). Flow passes the cases already in the run as `avoid`, so a run
+brings every selected case once before any comes again (`FlowStore.fillQueue`).
 
 ### Recording a solve
 

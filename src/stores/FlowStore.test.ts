@@ -628,3 +628,57 @@ describe('the account\'s copy of the run series', () => {
     expect(apiCalls).toHaveLength(0)
   })
 })
+
+describe('which cases a run brings', () => {
+  const runKeys = (flow: any, n: number): string[] => {
+    for (let i = 0; i < n; i++) solveCase(flow, i * 3000)
+    return flow.queue.slice(0, n).map((c: {key: string}) => c.key)
+  }
+
+  it('brings every case once before any comes again', async () => {
+    for (let trial = 0; trial < 20; trial++) {
+      setActivePinia(createPinia())
+      const { flow } = await load()
+      flow.start({ cases: 6, tracked: true }, 0)
+      expect(new Set(runKeys(flow, 6)).size).toBe(6)
+    }
+  })
+
+  it('starts another round once a longer run has had every case', async () => {
+    for (let trial = 0; trial < 20; trial++) {
+      setActivePinia(createPinia())
+      const { flow } = await load()
+      flow.start({ cases: 12, tracked: true }, 0)
+      const keys = runKeys(flow, 12)
+      expect(new Set(keys.slice(0, 6)).size).toBe(6)
+      const counts: Record<string, number> = {}
+      for (const k of keys) counts[k] = (counts[k] ?? 0) + 1
+      expect(Math.max(...Object.values(counts))).toBeLessThanOrEqual(2)
+    }
+  })
+
+  // c1 is far slower than the rest: weighting brings it up most of the time,
+  // random order no more often than any other case.
+  // The first case of a fresh run each time: within one session a case just
+  // picked sits out a few picks, which would hide the weighting.
+  const pickShare = async (random: boolean) => {
+    let first = 0
+    const trials = 200
+    for (let i = 0; i < trials; i++) {
+      setActivePinia(createPinia())
+      const { session, flow } = await load()
+      for (const c of CASES) ema(session)[c.id] = { a: c.id === 'c1' ? 20 : 2, n: 10, s: 0 }
+      flow.start({ cases: 1, tracked: true, random }, 0)
+      if (flow.currentCase.key === 'c1') first++
+    }
+    return first / trials
+  }
+
+  it('favours the slow case when weighted', async () => {
+    expect(await pickShare(false)).toBeGreaterThan(0.6)
+  })
+
+  it('treats every case alike in random order', async () => {
+    expect(await pickShare(true)).toBeLessThan(0.35)
+  })
+})
