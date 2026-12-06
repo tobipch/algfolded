@@ -97,6 +97,18 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     const startPattern = () =>
         expectedPatterns.length > 0 ? expectedPatterns[expectedPatterns.length - 1] : null
 
+    // --- Turns between two cases --------------------------------------------
+    // Arming the next case is asynchronous, and QiYi cubes deliver several
+    // turns in one packet under fast turning. Flowing from one case into the
+    // next, the solving turn and the first turns of the next case can arrive
+    // together, before the next case is armed; arming would then drop them and
+    // the next case could never come back to solved. Turns made after a solve
+    // are therefore kept and replayed onto the next case, if it is armed soon
+    // after (it normally is within the same task). Letter-pair arming only:
+    // there the next case starts from wherever the cube is.
+    const CARRY_MS = 1000
+    let carry = null // {at, moves: [{move, cubeTime}]} since the last solve
+
     // --- Cancellations -------------------------------------------------------
     // Flowing into the next case, the end of one algorithm and the start of
     // the next can cancel, and the cube for the current case then never passes
@@ -128,6 +140,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // Cube reached solved: freeze the executed moves for alg detection and
     // finish the attempt. `combined`: the next case was finished with it.
     const finishSolve = (combined = false) => {
+        if (letterPairArming()) carry = {at: performance.now(), moves: []}
         lastSolveMoves.value = solveMoves.slice()
         lastSolveTimes.value = solveMoveTimes.slice()
         lastSolveCombined.value = combined
@@ -579,6 +592,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // any state — we only ever track relative moves).
     const initVirtualState = (kpuzzle) => {
         solvedPattern = kpuzzle.defaultPattern()
+        carry = null
         correctionMoves.value = []
         pendingFaceTurn.value = null
         tooFarFromSolved.value = false
@@ -612,8 +626,13 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // Track physical cube state; solved detection triggers when the cube
         // returns to solved after scrambling + solving (normal mode) or after
         // executing the solution (letter-pair mode).
+        const pending = carry
         const kpuzzle = await getKPuzzle()
         initVirtualState(kpuzzle)
+        if (pending && phase.value === 'awaiting_solve'
+            && performance.now() - pending.at <= CARRY_MS) {
+            for (const t of pending.moves) onMove(t.move, t.cubeTime)
+        }
     }
 
     const resetTracking = () => {
@@ -635,6 +654,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         nextScramble = null
         comboStart = null
         comboPattern = null
+        carry = null
     }
 
     const pauseTracking = () => { paused.value = true }
@@ -663,6 +683,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     /** @param {string} rawMove @param {number | null} [cubeTime] */
     const onMove = (rawMove, cubeTime = null) => {
         if (paused.value) return
+        if (carry && phase.value === 'idle' && performance.now() - carry.at <= CARRY_MS) {
+            carry.moves.push({move: rawMove, cubeTime})
+        }
 
         // Remap move based on cube orientation setting
         const settings = useSettingsStore()
