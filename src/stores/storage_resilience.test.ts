@@ -50,14 +50,6 @@ describe('stores survive corrupt localStorage', () => {
     expect(s.store.smartSelection).toBe(false)
   })
 
-  it('SettingsStore keeps flow weighted for settings saved before the random switch', async () => {
-    localStorage.setItem('ltctTrainerSettings', JSON.stringify({ flowCases: 30 }))
-    const { useSettingsStore } = await import('@/stores/SettingsStore')
-    const s = useSettingsStore()
-    expect(s.store.flowRandom).toBe(false)
-    expect(s.store.flowCases).toBe(30)
-  })
-
   it('SettingsStore ignores a nonsense flow length in pages', async () => {
     for (const pages of ['x', null, -2, 0]) {
       vi.resetModules(); localStorage.clear(); freshPinia()

@@ -1,12 +1,12 @@
 <script setup>
-import {computed, onMounted, onUnmounted} from "vue";
+import {computed, nextTick, onMounted, onUnmounted} from "vue";
 import {useRouter} from "vue-router";
 import {useSelectedStore} from "@/stores/SelectedStore";
 import {useSessionStore} from "@/stores/SessionStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useSettingsStore} from "@/stores/SettingsStore";
+import {useFlowStore} from "@/stores/FlowStore";
 import SideAccordion from "@/components/select_view/SideAccordion.vue";
-import {MIN_SOLVES_WEIGHTED} from "@/helpers/srs";
 import {useI18n} from "vue-i18n";
 
 const {t} = useI18n()
@@ -25,9 +25,20 @@ const mode = computed({
 })
 const isFlow = computed(() => mode.value === 'flow')
 
-// How flow picks its cases, said in words: weighting nobody is told about
-// reads as some cases coming up far more often for no reason.
-const flowWeighted = computed(() => settings.store.smartSelection && !settings.store.flowRandom)
+const flow = useFlowStore()
+// The cases that kept going wrong or slow over past flow runs, still in this
+// set. Drilling them is one click from here, not only from a run's summary.
+const bucket = computed(() => flow.bucket.filter(k => algset.byId[k]))
+
+// Same as the summary's "drill these": the bucket becomes the selection (it
+// reaches SessionStore through App.vue's watcher, hence the tick), then flow.
+const drillBucket = async () => {
+  if (bucket.value.length === 0 || !algset.loaded) return
+  selected.applyFromPreset(new Set(bucket.value))
+  await nextTick()
+  mode.value = 'flow'
+  router.push('flow')
+}
 
 const flowCases = computed({
   get: () => settings.store.flowCases,
@@ -106,24 +117,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
               tabindex="-1" @keydown.space.prevent=""
               v-model.number="flowCases">
         </div>
-        <!-- without smart selection there is no weighting to switch off -->
-        <div v-if="settings.store.smartSelection" class="form-check form-switch my-1">
-          <input
-              class="form-check-input"
-              type="checkbox"
-              role="switch"
-              id="flowRandomSwitch"
-              tabindex="-1" @keydown.space.prevent=""
-              v-model="settings.store.flowRandom">
-          <label class="form-check-label small" for="flowRandomSwitch">
-            {{ $t("select.flow_random") }}
-          </label>
-        </div>
-        <p class="text-muted small my-1 flow-order-hint">
-          {{ flowWeighted
-              ? $t("select.flow_order_weighted", {n: MIN_SOLVES_WEIGHTED})
-              : $t("select.flow_order_random") }}
-        </p>
       </template>
 
       <button
@@ -135,6 +128,18 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
           @keydown.space.prevent=""
       >
         {{ $t("select.practice") }}
+      </button>
+
+      <!-- only when something has been collected: nothing to drill otherwise -->
+      <button
+          v-if="isFlow && bucket.length > 0"
+          class="form-control my-1 btn btn-outline-primary flow-drill-bucket"
+          tabindex="-1"
+          :disabled="!algset.loaded"
+          @click="drillBucket"
+          @keydown.space.prevent=""
+      >
+        {{ $t("select.flow_drill_bucket", {n: bucket.length}) }}
       </button>
 
       <!-- the timer has no meaning in flow: cases are measured by the cube -->

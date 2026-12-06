@@ -50,9 +50,7 @@
       "flow_btn_title": "Enchaîner les cas, le suivant déjà visible",
       "flow_explainer": "Un cas après l'autre, les quatre suivants déjà visibles, sans mélange entre eux.",
       "flow_cases": "Cas par série",
-      "flow_random": "Ordre aléatoire",
-      "flow_order_weighted": "Chaque cas sélectionné revient une fois par série, tant qu'il y en a assez. Les cas où vous êtes plus lent reviennent plus souvent, dès qu'un cas a {n} temps.",
-      "flow_order_random": "Chaque cas sélectionné revient une fois par série, tant qu'il y en a assez, tous avec la même probabilité."
+      "flow_drill_bucket": "Travailler les cas difficiles ({n})"
     },
     "presets": {
       "presets": "Préréglages",

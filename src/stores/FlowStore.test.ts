@@ -657,28 +657,38 @@ describe('which cases a run brings', () => {
     }
   })
 
-  // c1 is far slower than the rest: weighting brings it up most of the time,
-  // random order no more often than any other case.
+  it('does not bring the same case twice in a row when only a few are selected', async () => {
+    for (const n of [2, 3, 4]) {
+      for (let trial = 0; trial < 10; trial++) {
+        setActivePinia(createPinia())
+        const { session, flow } = await load()
+        session.setSelectedKeys(CASES.slice(0, n).map((c) => c.id))
+        flow.start({ cases: 12, tracked: true }, 0)
+        const keys = runKeys(flow, 12)
+        for (let i = 1; i < keys.length; i++) expect(keys[i]).not.toBe(keys[i - 1])
+        expect(new Set(keys).size).toBe(n)
+      }
+    }
+  })
+
+  // c1 is far slower than the rest; flow still brings it no more often than
+  // any other case. Slow cases are drilled from the bucket instead.
   // The first case of a fresh run each time: within one session a case just
-  // picked sits out a few picks, which would hide the weighting.
-  const pickShare = async (random: boolean) => {
+  // picked sits out a few picks.
+  const pickShare = async () => {
     let first = 0
     const trials = 200
     for (let i = 0; i < trials; i++) {
       setActivePinia(createPinia())
       const { session, flow } = await load()
       for (const c of CASES) ema(session)[c.id] = { a: c.id === 'c1' ? 20 : 2, n: 10, s: 0 }
-      flow.start({ cases: 1, tracked: true, random }, 0)
+      flow.start({ cases: 1, tracked: true }, 0)
       if (flow.currentCase.key === 'c1') first++
     }
     return first / trials
   }
 
-  it('favours the slow case when weighted', async () => {
-    expect(await pickShare(false)).toBeGreaterThan(0.6)
-  })
-
-  it('treats every case alike in random order', async () => {
-    expect(await pickShare(true)).toBeLessThan(0.35)
+  it('treats every case alike, however slow', async () => {
+    expect(await pickShare()).toBeLessThan(0.35)
   })
 })

@@ -53,7 +53,7 @@ const beginRun = () => {
   }
   showHint.value = false
   wrongFeedback.value = false
-  flow.start({cases: settings.store.flowCases, tracked: bt.connected, random: settings.store.flowRandom})
+  flow.start({cases: settings.store.flowCases, tracked: bt.connected})
 }
 
 // --- arming ---------------------------------------------------------------

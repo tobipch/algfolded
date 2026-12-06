@@ -21,8 +21,6 @@ const defaultSettings = {
     timedMode: true,
     // flow mode: how many cases one run drills
     flowCases: 20,
-    // flow mode: every selected case equally likely instead of weighted
-    flowRandom: false,
     // how algorithms are displayed: "commutator" notation or "expanded" moves
     algNotation: "commutator",
     slownessPower: 2,

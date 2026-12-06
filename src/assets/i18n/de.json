@@ -50,9 +50,7 @@
       "flow_btn_title": "Fälle direkt hintereinander trainieren, den nächsten schon im Blick",
       "flow_explainer": "Ein Fall nach dem anderen, die nächsten vier schon im Blick, kein Scramble dazwischen.",
       "flow_cases": "Fälle pro Durchgang",
-      "flow_random": "Zufällige Reihenfolge",
-      "flow_order_weighted": "Jeder ausgewählte Fall kommt einmal pro Durchgang, solange es genug gibt. Fälle, bei denen du langsamer bist, kommen öfter dran, sobald ein Fall {n} Zeiten hat.",
-      "flow_order_random": "Jeder ausgewählte Fall kommt einmal pro Durchgang, solange es genug gibt, alle gleich wahrscheinlich."
+      "flow_drill_bucket": "Schwierige Fälle üben ({n})"
     },
     "presets": {
       "presets": "Voreinstellungen",
