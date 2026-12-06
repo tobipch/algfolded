@@ -12,9 +12,6 @@ import {useSelectedStore} from "@/stores/SelectedStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore";
 import {useDisplayStore} from "@/stores/DisplayStore";
-import {useCustomAlgsStore} from "@/stores/CustomAlgsStore";
-import {usePreferredAlgStore} from "@/stores/PreferredAlgStore";
-import {splitCombined} from "@/helpers/cancellation";
 
 // Flow mode. One case after another, the next four already in view, back to
 // back, nothing else on screen.
@@ -34,8 +31,6 @@ const selected = useSelectedStore()
 const algset = useAlgsetStore()
 const bt = useBluetoothCubeStore()
 const display = useDisplayStore()
-const customAlgs = useCustomAlgsStore()
-const prefs = usePreferredAlgStore()
 
 const showHint = ref(false)
 const wrongFeedback = ref(false)
@@ -118,17 +113,10 @@ const finishCase = () => {
 // timed up to its last move, the next one from the move after that.
 const finishTwo = () => {
   const now = Date.now()
-  const moves = bt.lastSolveMoves || []
-  const times = bt.lastSolveTimes || []
   const key = flow.currentCase?.key
-  const merged = key ? customAlgs.mergedAlgs(key) : []
-  const preferred = key ? prefs.resolvePreferred(key, merged) : null
-  const algs = preferred ? [preferred, ...merged.filter(a => a !== preferred)] : merged
-  const split = bt.lastSolveStart
-      ? splitCombined(bt.lastSolveStart, moves, algs)
-      : {k: moves.length, movesA: null, movesB: null}
-  const endA = times[split.k - 1] ?? now
-  const firstMoveB = times[split.k] ?? now
+  const split = key ? session.splitLastSolve(key) : null
+  if (!split) return
+  const {endA, firstMoveB} = split
 
   bookingTwo = true
   try {
@@ -137,7 +125,7 @@ const finishTwo = () => {
     flow.completeCurrent(split.k, endA)
     if (flow.active && !flow.finished) {
       bt.lastSolveMoves = split.movesB
-      flow.completeCurrent(moves.length - split.k, now, firstMoveB)
+      flow.completeCurrent(split.total - split.k, now, firstMoveB)
     }
   } finally {
     bookingTwo = false

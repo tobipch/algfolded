@@ -142,6 +142,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // first case ended.
     const lastSolveTimes = ref(null)
     const lastSolveCombined = ref(false)
+    // With `lastSolveCombined`: the scramble of the next case it finished.
+    const lastSolveNext = ref(null)
     const lastSolveStart = shallowRef(null)
 
     // Internal (not exposed)
@@ -242,6 +244,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         lastSolveMoves.value = solveMoves.slice()
         lastSolveTimes.value = solveMoveTimes.slice()
         lastSolveCombined.value = combined
+        lastSolveNext.value = combined ? nextScramble : null
         lastSolveStart.value = startPattern()
         solveMoves = []
         solveMoveTimes = []
@@ -1095,7 +1098,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
         tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, warmupLibraries,
         cubeLogOn, cubeLogSize, cubeLogMismatches, startCubeLog, stopCubeLog, downloadCubeLog, cubeLogDump,
-        lastSolveTimes, lastSolveCombined, lastSolveStart,
+        lastSolveTimes, lastSolveCombined, lastSolveNext, lastSolveStart,
         forceLetterPair,
         connect, disconnect, startTracking, resetTracking,
         pauseTracking, resumeTracking, resetToSolved, _getInternals
