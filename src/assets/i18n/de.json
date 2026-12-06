@@ -417,6 +417,12 @@
         "title": "Quellcode",
         "body": "Der vollständige Quellcode dieser Anwendung ist öffentlich einsehbar:"
       }
+    },
+    "cube_log": {
+      "recording": "Cube-Log: {n} Ereignisse",
+      "mismatches": "{n} Abweichungen",
+      "download": "Herunterladen",
+      "stop": "Beenden"
     }
   }
 }

@@ -417,6 +417,12 @@
         "title": "Codice sorgente",
         "body": "Il codice sorgente completo di questa applicazione è pubblicamente consultabile:"
       }
+    },
+    "cube_log": {
+      "recording": "Log del cubo: {n} eventi",
+      "mismatches": "{n} discrepanze",
+      "download": "Scarica",
+      "stop": "Interrompi"
     }
   }
 }

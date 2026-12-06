@@ -417,6 +417,12 @@
         "title": "Code source",
         "body": "Le code source complet de cette application est consultable publiquement :"
       }
+    },
+    "cube_log": {
+      "recording": "Journal du cube : {n} événements",
+      "mismatches": "{n} écarts",
+      "download": "Télécharger",
+      "stop": "Arrêter"
     }
   }
 }

@@ -5,6 +5,22 @@ import {useDisplayStore} from '@/stores/DisplayStore'
 import {useSettingsStore} from '@/stores/SettingsStore'
 import {createSpinDetector} from '@/helpers/spin_gesture'
 import {piecesOff as countPiecesOff} from '@/helpers/cancellation'
+import {createCubeLog} from '@/helpers/cube_log'
+import {readJson, writeJson} from '@/helpers/namespaced_storage'
+
+// The diagnostic cube log (cube_log.ts) is off for everyone. "cubelog"
+// anywhere in the address switches it on, and it stays on (across reloads and
+// the redirect of a share link) until it is stopped from its own bar.
+const CUBE_LOG_KEY = 'algfolded_cubelog'
+const cubeLogRequested = () => {
+    try {
+        if (typeof location !== 'undefined' && /cubelog/i.test(location.href)) {
+            writeJson(CUBE_LOG_KEY, true)
+            return true
+        }
+    } catch (_) {}
+    return readJson(CUBE_LOG_KEY, false) === true
+}
 
 let kpuzzlePromise = null
 async function getKPuzzle() {
@@ -45,6 +61,66 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // global setting says. Set by the flow view for as long as it is on screen.
     const forceLetterPair = ref(false)
     const letterPairArming = () => forceLetterPair.value || useSettingsStore().store.letterPairMode
+
+    // --- Diagnostic cube log ---------------------------------------------------
+    const cubeLog = createCubeLog()
+    const cubeLogOn = ref(cubeLogRequested())
+    const cubeLogSize = ref(0)
+    const cubeLogMismatches = ref(0)
+    const logEvent = (k, data = {}) => {
+        if (!cubeLogOn.value) return
+        cubeLog.push(k, data)
+        cubeLogSize.value = cubeLog.size
+    }
+    // a turn as the cube library handed it over, before the app sees it
+    const logLib = (move, event) => {
+        if (!cubeLogOn.value) return
+        cubeLog.libTurn(move, event || {})
+        cubeLogSize.value = cubeLog.size
+    }
+    // a full state the cube reported (btcube-web only)
+    const logState = (type, pattern) => {
+        if (!cubeLogOn.value || !pattern) return
+        cubeLog.cubeState(type, pattern)
+        cubeLogSize.value = cubeLog.size
+        cubeLogMismatches.value = cubeLog.mismatches
+    }
+    const startCubeLog = () => {
+        cubeLogOn.value = true
+        writeJson(CUBE_LOG_KEY, true)
+    }
+    const stopCubeLog = () => {
+        cubeLogOn.value = false
+        writeJson(CUBE_LOG_KEY, false)
+        cubeLog.clear()
+        cubeLogSize.value = 0
+        cubeLogMismatches.value = 0
+    }
+    // Everything needed to replay the session offline: the settings that shape
+    // how turns are read, and the build that read them.
+    const cubeLogDump = () => {
+        const settings = useSettingsStore().store
+        return cubeLog.dump({
+            build: typeof __BUILD_SHA__ !== 'undefined' ? __BUILD_SHA__ : 'dev',
+            savedAt: new Date().toISOString(),
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+            device: deviceName.value,
+            cubeOrientation: settings.cubeOrientation,
+            letterPairMode: settings.letterPairMode,
+            timedMode: settings.timedMode,
+        })
+    }
+    const downloadCubeLog = () => {
+        const blob = new Blob([JSON.stringify(cubeLogDump())], {type: 'application/json'})
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'algfolded-cubelog-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
 
     // Letter-pair mode: true when the solving cube is far from solved (likely a
     // wrong alg), used to surface the "spin the bottom layer to reset" hint.
@@ -140,6 +216,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // Cube reached solved: freeze the executed moves for alg detection and
     // finish the attempt. `combined`: the next case was finished with it.
     const finishSolve = (combined = false) => {
+        logEvent('solved', {combined, moves: solveMoves.length})
         if (letterPairArming()) carry = {at: performance.now(), moves: []}
         lastSolveMoves.value = solveMoves.slice()
         lastSolveTimes.value = solveMoveTimes.slice()
@@ -194,6 +271,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 && !cubePattern.isIdentical(solvedPattern)
                 && piecesOff(cubePattern) >= FAR_PIECES_THRESHOLD) {
                 tooFarFromSolved.value = true
+                logEvent('too_far', {off: piecesOff(cubePattern)})
             }
         }, FAR_IDLE_MS)
     }
@@ -249,6 +327,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     const onGattDisconnect = () => {
         if (tearingDown || !connected.value) return
         const display = useDisplayStore()
+        logEvent('link_lost')
         cleanupConnection()
         display.showToast('Smart cube connection lost — tap the bluetooth icon to reconnect', 'danger')
     }
@@ -310,10 +389,14 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         deviceName.value = c.device?.name || 'Smart Cube'
         // QiYi cubes count time in ticks of 1/1.6 ms; MoYu reports ms.
         const ticksPerMs = /^QY-/.test(c.device?.name || '') ? 1.6 : 1
-        subscriptions.push(c.events.moves.subscribe(event => onMove(
-            event.move,
-            event.cubeTimestamp != null ? event.cubeTimestamp / ticksPerMs : null,
-        )))
+        logEvent('connect', {device: deviceName.value, lib: 'btcube-web'})
+        subscriptions.push(c.events.moves.subscribe(event => {
+            logLib(event.move, event)
+            onMove(event.move, event.cubeTimestamp != null ? event.cubeTimestamp / ticksPerMs : null)
+        }))
+        if (c.events.state) {
+            subscriptions.push(c.events.state.subscribe(event => logState(event.type, event.pattern)))
+        }
         subscriptions.push(c.events.info.subscribe(event => {
             if ('battery' in event) battery.value = event.battery
         }))
@@ -430,10 +513,12 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         cubeDisconnect = () => { try { conn.disconnect() } catch (_) {} }
         connected.value = true
         deviceName.value = conn.deviceName || 'GAN Smart Cube'
+        logEvent('connect', {device: deviceName.value, lib: 'gan-web-bluetooth'})
         // The library exposes the BluetoothDevice; keep it for liveness polling.
         gattDevice = conn.device || null
         subscriptions.push(conn.events$.subscribe(event => {
             if (event.type === 'MOVE') {
+                logLib(event.move, event)
                 onMove(event.move, event.cubeTimestamp)
             } else if (event.type === 'BATTERY') {
                 battery.value = event.batteryLevel
@@ -556,6 +641,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (tearingDown) return
         tearingDown = true
         try {
+            logEvent('disconnect')
             stopLivenessMonitor()
             for (const s of subscriptions) { try { s.unsubscribe() } catch (_) {} }
             subscriptions = []
@@ -629,6 +715,12 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const pending = carry
         const kpuzzle = await getKPuzzle()
         initVirtualState(kpuzzle)
+        const replay = pending && phase.value === 'awaiting_solve'
+            && performance.now() - pending.at <= CARRY_MS
+        logEvent('arm', {
+            scramble: scrambleString, next: nextScramble, letterPair: letterPairArming(),
+            phase: phase.value, carried: replay ? pending.moves.length : 0,
+        })
         if (pending && phase.value === 'awaiting_solve'
             && performance.now() - pending.at <= CARRY_MS) {
             for (const t of pending.moves) onMove(t.move, t.cubeTime)
@@ -636,6 +728,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     }
 
     const resetTracking = () => {
+        logEvent('untrack')
         phase.value = 'idle'
         scrambleMoves.value = []
         position.value = 0
@@ -657,8 +750,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         carry = null
     }
 
-    const pauseTracking = () => { paused.value = true }
-    const resumeTracking = () => { paused.value = false }
+    const pauseTracking = () => { paused.value = true; logEvent('pause') }
+    const resumeTracking = () => { paused.value = false; logEvent('resume') }
 
     // Re-arm tracking for the current case from the beginning. In normal mode
     // this resets the virtual cube to solved (re-sync after the physical cube is
@@ -669,6 +762,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const kpuzzle = await getKPuzzle()
         paused.value = false
         initVirtualState(kpuzzle)
+        logEvent('rearm', {phase: phase.value})
     }
 
     const advancePosition = () => {
@@ -681,8 +775,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // `cubeTime`: when the cube says the turn happened, in ms on its own clock,
     // or null/undefined when it does not report one (see spin_gesture.ts).
     /** @param {string} rawMove @param {number | null} [cubeTime] */
-    const onMove = (rawMove, cubeTime = null) => {
-        if (paused.value) return
+    const applyTurn = (rawMove, cubeTime = null) => {
+        if (paused.value) return 'paused'
         if (carry && phase.value === 'idle' && performance.now() - carry.at <= CARRY_MS) {
             carry.moves.push({move: rawMove, cubeTime})
         }
@@ -708,7 +802,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (resetGesture.push(move, time)) {
             resetSignal.value++
             resetToSolved()
-            return
+            return 'reset'
         }
 
         // Help gesture: a full 360° spin of the left layer reveals the alg.
@@ -722,7 +816,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 }
             }
             hintSignal.value++
-            return
+            return 'hint'
         }
 
         const wasScrambling = phase.value === 'scrambling'
@@ -775,6 +869,22 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // the idle check (which only fires while still solving and unsolved).
         tooFarFromSolved.value = false
         scheduleFarCheck()
+    }
+
+    // Every turn the app acts on. With the cube log on, it also records what the
+    // turn did: the phase before and after, and how far the case's virtual
+    // cube (and the combined one, across a cancellation) is from solved.
+    /** @param {string} rawMove @param {number | null} [cubeTime] */
+    const onMove = (rawMove, cubeTime = null) => {
+        if (!cubeLogOn.value) { applyTurn(rawMove, cubeTime); return }
+        const from = phase.value
+        const tag = applyTurn(rawMove, cubeTime)
+        const data = {raw: rawMove, from, to: phase.value}
+        if (tag) data.tag = tag
+        if (cubePattern && solvedPattern) data.off = countPiecesOff(cubePattern, solvedPattern)
+        if (comboPattern && solvedPattern) data.combo = countPiecesOff(comboPattern, solvedPattern)
+        if (cubeTime != null) data.ct = Math.round(cubeTime)
+        logEvent('move', data)
     }
 
     const processScrambleMove = (move) => {
@@ -938,6 +1048,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         connected, connecting, deviceName, battery,
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
         tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, warmupLibraries,
+        cubeLogOn, cubeLogSize, cubeLogMismatches, startCubeLog, stopCubeLog, downloadCubeLog, cubeLogDump,
         lastSolveTimes, lastSolveCombined, lastSolveStart,
         forceLetterPair,
         connect, disconnect, startTracking, resetTracking,

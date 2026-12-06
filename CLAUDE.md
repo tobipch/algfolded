@@ -117,13 +117,19 @@ local `store.stats` entry instead.
   a connected cube. The "timed" checkbox is hidden in flow because flow does not
   use the timer; the summary omits TPS and the per-case tables when there was no
   cube to measure them.
+- **Diagnosing tracking problems:** `cubelog` anywhere in the URL switches on
+  a cube log (`cube_log.ts`, fed by `BluetoothCubeStore`, a small bar to
+  download or stop it). It records every turn the library handed over (live,
+  recovered from history, or guessed), every state a btcube-web cube reported
+  checked against the turns received, and every arm, re-arm and solve. Ask a
+  user for that file before guessing at a cube-specific bug.
 - **The smart cube connection has exactly one owner**, `BluetoothCubeStore`.
   Views subscribe to its `phase`, `resetSignal`, `hintSignal` and
   `tooFarFromSolved`; they never open a connection or restructure its lifecycle.
 - **Keep detection and timing logic pure.** `src/helpers/` holds the modules
   with no store or DOM dependency (`srs.js`, `alg_match.js`, `scramble_utils.js`,
-  `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`), and they are tested
-  directly.
+  `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`, `cube_log.ts`), and
+  they are tested directly.
 - **Four languages.** Every user-visible string needs a key in
   `src/assets/i18n/{en,de,fr,it}.json`. There is no fallback worth shipping.
 - **Existing users see no change until they ask for one.** New behaviour goes

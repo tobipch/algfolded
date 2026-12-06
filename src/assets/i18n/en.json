@@ -417,6 +417,12 @@
         "title": "Source code",
         "body": "The complete source code of this application is publicly available:"
       }
+    },
+    "cube_log": {
+      "recording": "Cube log: {n} events",
+      "mismatches": "{n} mismatches",
+      "download": "Download",
+      "stop": "Stop"
     }
   }
 }

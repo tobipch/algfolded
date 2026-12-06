@@ -61,6 +61,12 @@ describe('stores survive corrupt localStorage', () => {
     }
   })
 
+  it('BluetoothCubeStore keeps the cube log off on a corrupt switch', async () => {
+    localStorage.setItem('algfolded_cubelog', '{kaputt')
+    const { useBluetoothCubeStore } = await import('@/stores/BluetoothCubeStore')
+    expect(useBluetoothCubeStore().cubeLogOn).toBe(false)
+  })
+
   it('LetterSchemeStore falls back to the default scheme', async () => {
     localStorage.setItem('ltctLetterScheme', '{kaputt')
     localStorage.setItem('ltctEdgeLetterScheme', 'auch kaputt')
