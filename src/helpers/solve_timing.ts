@@ -9,6 +9,52 @@
 /** A recall longer than this is a pause (phone, drink, chat), not a recall. */
 export const MAX_RECALL_MS = 20000
 
+// --- slice turn metric (STM) -------------------------------------------------
+//
+// Any turn of any layer by any angle is one turn; rotations are not turns.
+// A smart cube only reports outer-face quarter turns, so the stream is folded
+// back into STM turns: consecutive turns of the same face are one turn (R R
+// is R2), and opposite faces of one axis turned against each other within
+// one run are one slice turn (R L' is M', R2 L2 is M2). Anything else on the
+// axis (R L) stays two turns. A run that cancels out (R R') is no turn.
+// Wide turns need nothing extra: the cube reports r as an L turn.
+
+const AXIS: Record<string, string> = {U: 'UD', D: 'UD', R: 'RL', L: 'RL', F: 'FB', B: 'FB'}
+
+const faceOf = (move: string): string | null => {
+    const f = move.charAt(0)
+    return f in AXIS ? f : null
+}
+const quarterTurns = (move: string): number => {
+    const suffix = move.slice(1)
+    if (suffix.startsWith('2')) return 2
+    if (suffix.startsWith("'")) return 3
+    return 1
+}
+
+/** Number of STM turns in a sequence of reported face turns. */
+export const countStm = (moves: string[]): number => {
+    let turns = 0
+    let axis: string | null = null
+    let amounts: Record<string, number> = {}
+    const flush = () => {
+        if (axis === null) return
+        const nonzero = Object.values(amounts).filter(a => a % 4 !== 0)
+        if (nonzero.length === 2 && (nonzero[0] + nonzero[1]) % 4 === 0) turns += 1 // a slice
+        else turns += nonzero.length
+        axis = null
+        amounts = {}
+    }
+    for (const move of moves) {
+        const face = faceOf(move)
+        if (face === null) { flush(); turns += 1; continue }
+        if (AXIS[face] !== axis) { flush(); axis = AXIS[face] }
+        amounts[face] = ((amounts[face] ?? 0) + quarterTurns(move)) % 4
+    }
+    flush()
+    return turns
+}
+
 export interface TimedMove {
     move: string
     t: number
@@ -19,13 +65,13 @@ export interface SolveTiming {
     recallMs: number | null
     /** first move until solved */
     execMs: number
-    /** moves as the cube reported them */
+    /** turns in the slice turn metric (STM), see countStm */
     moves: number
-    /** moves per second of execution; null when execution took no time */
+    /** STM turns per second of execution; null when execution took no time */
     tps: number | null
-    /** longest gap between two consecutive moves; 0 with fewer than two moves */
+    /** longest gap between two consecutive reported turns; 0 with fewer than two */
     maxPauseMs: number
-    /** 1-based number of the move the longest gap followed; null without a gap */
+    /** STM turn number (1-based) the longest gap followed; null without a gap */
     maxPauseAfterMove: number | null
 }
 
@@ -50,21 +96,25 @@ export const computeSolveTiming = (
 
     const execMs = Math.max(0, solvedAt - first)
 
+    const names = moves.map(m => m.move)
     let maxPauseMs = 0
-    let maxPauseAfterMove: number | null = null
+    let pauseAt = -1
     for (let i = 1; i < moves.length; i++) {
         const gap = moves[i].t - moves[i - 1].t
         if (gap > maxPauseMs) {
             maxPauseMs = gap
-            maxPauseAfterMove = i // the gap follows move number i (1-based)
+            pauseAt = i
         }
     }
+    // the gap follows the turns reported before it, counted in STM
+    const maxPauseAfterMove = pauseAt > 0 ? Math.max(1, countStm(names.slice(0, pauseAt))) : null
+    const stm = countStm(names)
 
     return {
         recallMs,
         execMs,
-        moves: moves.length,
-        tps: execMs > 0 ? moves.length / (execMs / 1000) : null,
+        moves: stm,
+        tps: execMs > 0 ? stm / (execMs / 1000) : null,
         maxPauseMs,
         maxPauseAfterMove,
     }

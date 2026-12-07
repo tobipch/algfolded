@@ -12,6 +12,7 @@ import {useSelectedStore} from "@/stores/SelectedStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore";
 import {useDisplayStore} from "@/stores/DisplayStore";
+import {countStm} from "@/helpers/solve_timing";
 
 // Flow mode. Five cases at a time, back to back, nothing else on screen.
 //
@@ -96,8 +97,8 @@ watch(() => bt.phase, (phase, oldPhase) => {
 
 const finishCase = () => {
   // Read the move count before recording: recording consumes the moves for
-  // algorithm detection.
-  const moves = (bt.lastSolveMoves || []).length
+  // algorithm detection. Counted in STM, like every turn count in the app.
+  const moves = countStm(bt.lastSolveMoves || [])
   const pageDone = flow.completeCurrent(moves)
   wrongFeedback.value = false
   if (!pageDone) return

@@ -1,8 +1,10 @@
 // @vitest-environment node
 import {describe, it, expect} from 'vitest'
-import {computeSolveTiming, meanOf, MAX_RECALL_MS} from '@/helpers/solve_timing'
+import {computeSolveTiming, countStm, meanOf, MAX_RECALL_MS} from '@/helpers/solve_timing'
 
-const moves = (...ts: number[]) => ts.map((t, i) => ({move: 'R' + i, t}))
+// distinct faces in turn, so every reported turn is one STM turn
+const FACES = ['R', 'U', 'F', 'L', 'D', 'B']
+const moves = (...ts: number[]) => ts.map((t, i) => ({move: FACES[i % 6], t}))
 
 describe('computeSolveTiming', () => {
   it('splits recall and execution', () => {
@@ -55,5 +57,48 @@ describe('meanOf', () => {
     expect(meanOf([1000, null, 3000, undefined])).toBe(2000)
     expect(meanOf([null, undefined])).toBeNull()
     expect(meanOf([])).toBeNull()
+  })
+})
+
+describe('countStm', () => {
+  it('counts a half turn reported as two quarter turns as one', () => {
+    expect(countStm(['R', 'R'])).toBe(1)
+    expect(countStm(['R2'])).toBe(1)
+    expect(countStm(["U'", "U'", 'R'])).toBe(2)
+  })
+
+  it('counts a slice as one turn and an anti-slice as two', () => {
+    expect(countStm(['R', "L'"])).toBe(1) // M'
+    expect(countStm(["L'", 'R'])).toBe(1)
+    expect(countStm(['R2', 'L2'])).toBe(1) // M2
+    expect(countStm(['R', 'L'])).toBe(2)
+  })
+
+  it('counts a cancelled run as nothing, but keeps separated turns', () => {
+    expect(countStm(['R', "R'"])).toBe(0)
+    expect(countStm(['R', 'U', "U'", "R'"])).toBe(2)
+  })
+
+  it("counts r2 U R' U' M U R U' R' r' as 10, as the cube reports it", () => {
+    // wide turns arrive as the opposite outer face, slices as two faces;
+    // the frame shifts with every wide/slice turn, so the faces differ from
+    // the written alg, but the grouping is what matters for the count
+    const reported = ['L2', 'U', "R'", "U'", "R'", 'L', 'U', 'R', "U'", "R'", "L'"]
+    // r2 -> L2, M -> R' L (one slice), r' -> L'
+    expect(countStm(reported)).toBe(10)
+  })
+})
+
+describe('computeSolveTiming in STM', () => {
+  it('uses STM for moves, TPS and the pause position', () => {
+    const r = computeSolveTiming(0, [
+      {move: 'R', t: 100}, {move: 'R', t: 110}, // R2
+      {move: 'U', t: 900},                      // after a pause
+      {move: "R'", t: 1000}, {move: 'L', t: 1005}, // M
+    ], 1100)!
+    expect(r.moves).toBe(3)
+    expect(r.tps).toBeCloseTo(3)
+    expect(r.maxPauseMs).toBe(790)
+    expect(r.maxPauseAfterMove).toBe(1)
   })
 })
