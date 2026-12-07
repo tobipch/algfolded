@@ -177,7 +177,8 @@
       "runs_title": "Serie",
       "runs_scope": "serie sugli stessi casi, {pages} pagine ciascuna",
       "struggled_wrong": "andato male",
-      "struggled_slow": "ben sotto il tuo ritmo per questo caso"
+      "struggled_slow": "ben sotto il tuo ritmo per questo caso",
+      "mean_recall": "Tempo medio di richiamo: {time} s"
     },
     "stats_card": {
       "stats_title": "Cronologia:",
@@ -195,7 +196,8 @@
       "total_time": "Tempo totale",
       "mean": "Media",
       "slowest_cases": "Casi più lenti",
-      "practice_slow": "Pratica i casi lenti"
+      "practice_slow": "Pratica i casi lenti",
+      "longest_recall": "Richiamo più lungo"
     },
     "result_card": {
       "result_no": "Risultato #{count}",
@@ -223,7 +225,10 @@
       "copy_alg_title": "Copia algoritmo",
       "copy_alg_copied": "Copiato",
       "repeat_soon": "Ripeti presto",
-      "repeat_soon_tooltip": "Caso non saputo? Segnalo e la selezione intelligente lo riproporrà prima. Clicca di nuovo per annullare."
+      "repeat_soon_tooltip": "Caso non saputo? Segnalo e la selezione intelligente lo riproporrà prima. Clicca di nuovo per annullare.",
+      "recall": "Richiamo {time} s",
+      "execution": "Esecuzione {time} s",
+      "tps": "{tps} TPS"
     },
     "hotkeys": {
       "hotkeys": "Scorciatoie da tastiera",
@@ -330,7 +335,9 @@
       "loading": "caricamento…",
       "local_hint": "Dati locali visualizzati. Accedi per conservare i tuoi tempi nel tuo account e su tutti i dispositivi:",
       "no_matches": "Nessun caso corrisponde alla ricerca.",
-      "best": "Migliore"
+      "best": "Migliore",
+      "sort_recall": "Richiamo più lungo prima",
+      "recall_title": "Tempo medio di richiamo (smart cube): dal caso mostrato alla prima mossa"
     },
     "legal": {
       "privacy": "Privacy",

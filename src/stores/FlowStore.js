@@ -296,17 +296,20 @@ export const useFlowStore = defineStore('flow', () => {
             index: caseIndex.value,
             moves,
         })
-        records.value.push(record)
         attempt = null
 
         // Only the execution is the same quantity the timer records, so only
         // that reaches the EMA. Never zero: the solves API drops ms <= 0.
-        session.recordSolve({
+        const booked = session.recordSolve({
             key: record.key,
             ms: Math.max(1, Math.round(record.execMs)),
             scramble: item.scramble,
             extra: {flow: true},
         })
+        // The cube's own recall measurement (null when it was a pause), for
+        // the run's mean recall in the summary.
+        record.recallMs = booked?.timing?.recallMs ?? null
+        records.value.push(record)
 
         caseIndex.value++
         wrongIndex.value = -1

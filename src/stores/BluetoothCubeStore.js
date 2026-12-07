@@ -58,6 +58,15 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // reaches solved; consumed (and cleared) by the session store's stopTimer.
     const lastSolveMoves = ref(null)
 
+    // Recall / execution timing. Every solving move is stamped on arrival
+    // (solveMoveTimes runs parallel to solveMoves); armedAt is when the case
+    // was put in front of the user with the cube ready. Handed out once per
+    // finished solve by consumeSolveTiming, like the moves.
+    const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+    let solveMoveTimes = []
+    let armedAt = null
+    let lastSolveTiming = null
+
     // Internal (not exposed)
     let solveMoves = []           // moves made since the solving phase began
     let cube = null               // underlying brand-specific connection object
@@ -89,9 +98,15 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
 
     // Cube reached solved: freeze the executed moves for alg detection and
     // finish the attempt.
-    const finishSolve = () => {
+    const finishSolve = (at = clock()) => {
         lastSolveMoves.value = solveMoves.slice()
+        lastSolveTiming = {
+            armedAt,
+            moves: solveMoves.map((move, i) => ({move, t: solveMoveTimes[i]})),
+            solvedAt: at,
+        }
         solveMoves = []
+        solveMoveTimes = []
         phase.value = 'idle'
     }
 
@@ -101,6 +116,14 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const moves = lastSolveMoves.value
         lastSolveMoves.value = null
         return moves
+    }
+
+    // Same, for the timing of the last finished solve:
+    // {armedAt, moves: [{move, t}], solvedAt} or null.
+    const consumeSolveTiming = () => {
+        const timing = lastSolveTiming
+        lastSolveTiming = null
+        return timing
     }
 
     // --- Reset gesture + "too far from solved" detection (letter-pair mode) ---
@@ -567,6 +590,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         resetGestureMoves = []
         hintGestureMoves = []
         solveMoves = []
+        solveMoveTimes = []
+        armedAt = null
         clearIdleTimer()
         computeExpectedPatterns(kpuzzle)
 
@@ -575,6 +600,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             cubePattern = expectedPatterns[expectedPatterns.length - 1]
             position.value = scrambleMoves.value.length
             phase.value = 'awaiting_solve'
+            armedAt = clock()
         } else {
             cubePattern = solvedPattern
             position.value = 0
@@ -603,6 +629,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         resetGestureMoves = []
         hintGestureMoves = []
         solveMoves = []
+        solveMoveTimes = []
+        armedAt = null
+        lastSolveTiming = null
         clearIdleTimer()
         cubePattern = null
         solvedPattern = null
@@ -632,6 +661,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
 
     const onMove = (rawMove) => {
         if (paused.value) return
+        const at = clock()
 
         // Remap move based on cube orientation setting
         const settings = useSettingsStore()
@@ -660,7 +690,10 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (checkHintGesture(move)) {
             hintGestureMoves = []
             if (phase.value === 'solving') {
-                while (solveMoves.length && moveFace(solveMoves[solveMoves.length - 1]) === 'L') solveMoves.pop()
+                while (solveMoves.length && moveFace(solveMoves[solveMoves.length - 1]) === 'L') {
+                    solveMoves.pop()
+                    solveMoveTimes.pop()
+                }
             }
             hintSignal.value++
             return
@@ -682,19 +715,23 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             // one move already solves it.
             phase.value = 'solving'
             solveMoves = [move]
+            solveMoveTimes = [at]
             if (cubePattern && solvedPattern && cubePattern.isIdentical(solvedPattern)) {
-                finishSolve()
+                finishSolve(at)
             }
         } else if (phase.value === 'solving') {
             solveMoves.push(move)
+            solveMoveTimes.push(at)
             if (cubePattern && solvedPattern && cubePattern.isIdentical(solvedPattern)) {
-                finishSolve()
+                finishSolve(at)
             } else if (startPattern() && cubePattern && cubePattern.isIdentical(startPattern())) {
                 // The user undid their mistakes all the way back to the case's
                 // start position: restart the measurement (and the executed-
                 // move recording) from scratch — the next move re-starts the
                 // timer.
                 solveMoves = []
+                solveMoveTimes = []
+                armedAt = at
                 phase.value = 'awaiting_solve'
             }
         }
@@ -709,6 +746,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (wasScrambling && phase.value === 'solving') {
             resetGestureMoves = []
             hintGestureMoves = []
+            // Normal mode: the case is armed once the scramble is on the cube.
+            armedAt = at
         }
 
         // Refresh the "too far from solved" hint: any move clears it and re-arms
@@ -877,7 +916,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     return {
         connected, connecting, deviceName, battery,
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
-        tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, warmupLibraries,
+        tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, consumeSolveTiming, warmupLibraries,
         forceLetterPair,
         connect, disconnect, startTracking, resetTracking,
         pauseTracking, resumeTracking, resetToSolved, _getInternals

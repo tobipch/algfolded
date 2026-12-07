@@ -177,7 +177,8 @@
       "runs_title": "Séries",
       "runs_scope": "séries sur les mêmes cas, {pages} pages chacune",
       "struggled_wrong": "échoué",
-      "struggled_slow": "nettement sous votre rythme pour ce cas"
+      "struggled_slow": "nettement sous votre rythme pour ce cas",
+      "mean_recall": "Temps de rappel moyen : {time} s"
     },
     "stats_card": {
       "stats_title": "Historique :",
@@ -195,7 +196,8 @@
       "total_time": "Temps total",
       "mean": "Moyenne",
       "slowest_cases": "Cas les plus lents",
-      "practice_slow": "Pratiquer les cas lents"
+      "practice_slow": "Pratiquer les cas lents",
+      "longest_recall": "Rappel le plus long"
     },
     "result_card": {
       "result_no": "Résultat n°{count}",
@@ -223,7 +225,10 @@
       "copy_alg_title": "Copier l'algorithme",
       "copy_alg_copied": "Copié",
       "repeat_soon": "À revoir bientôt",
-      "repeat_soon_tooltip": "Cas non su ? Marquez-le et la sélection intelligente le reproposera plus tôt. Cliquez à nouveau pour annuler."
+      "repeat_soon_tooltip": "Cas non su ? Marquez-le et la sélection intelligente le reproposera plus tôt. Cliquez à nouveau pour annuler.",
+      "recall": "Rappel {time} s",
+      "execution": "Exécution {time} s",
+      "tps": "{tps} TPS"
     },
     "hotkeys": {
       "hotkeys": "Raccourcis clavier",
@@ -330,7 +335,9 @@
       "loading": "chargement…",
       "local_hint": "Données locales affichées. Connectez-vous pour conserver vos temps dans votre compte et sur tous vos appareils :",
       "no_matches": "Aucun cas ne correspond à la recherche.",
-      "best": "Meilleur"
+      "best": "Meilleur",
+      "sort_recall": "Rappel le plus long d’abord",
+      "recall_title": "Temps de rappel moyen (smart cube) : du cas affiché au premier mouvement"
     },
     "legal": {
       "privacy": "Confidentialité",

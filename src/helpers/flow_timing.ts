@@ -45,6 +45,8 @@ export interface CaseRecord {
     recoveryMs: number
     moves: number
     wrong: boolean
+    /** smart-cube recall (armed to first move), null when not measured */
+    recallMs?: number | null
 }
 
 /** Arm a case. `carriedRecoveryMs` keeps the cost of earlier attempts of it. */

@@ -76,6 +76,14 @@ const statements = [
     CONSTRAINT fk_flow_runs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   ) CHARACTER SET utf8mb4`,
 
+  // Smart-cube timing split (recall / execution). Added after the table went
+  // live, so as nullable columns: existing rows and timer solves stay NULL
+  // and older clients keep inserting without them.
+  `ALTER TABLE solves ADD COLUMN IF NOT EXISTS recall_ms INT UNSIGNED NULL`,
+  `ALTER TABLE solves ADD COLUMN IF NOT EXISTS exec_ms INT UNSIGNED NULL`,
+  `ALTER TABLE solves ADD COLUMN IF NOT EXISTS moves SMALLINT UNSIGNED NULL`,
+  `ALTER TABLE solves ADD COLUMN IF NOT EXISTS max_pause_ms INT UNSIGNED NULL`,
+
   `CREATE TABLE IF NOT EXISTS user_case_algs (
     user_id INT NOT NULL,
     algset VARCHAR(32) NOT NULL,
