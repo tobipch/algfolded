@@ -330,7 +330,9 @@
       "loading": "loading…",
       "local_hint": "Showing locally stored data. Sign in to keep your times in your account and across devices:",
       "no_matches": "No cases match your search.",
-      "best": "Best"
+      "best": "Best",
+      "confusions_title": "Most frequent confusions",
+      "confusion_row": "{executed} instead of {asked}"
     },
     "legal": {
       "privacy": "Privacy",
@@ -417,6 +419,15 @@
         "title": "Source code",
         "body": "The complete source code of this application is publicly available:"
       }
+    },
+    "mistake": {
+      "inverse": "Inverse executed ({actual} instead of {expected})",
+      "inverse_plain": "Inverse executed",
+      "other_case": "That was the alg for {actual}, not {expected}",
+      "almost": "Almost solved: still missing {moves}",
+      "diverged": "Correct up to move {n}, then {actual} instead of {expected}",
+      "diverged_stopped": "Correct up to move {n}, next would be {expected}",
+      "unknown": "Not recognised"
     }
   }
 }

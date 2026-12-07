@@ -406,3 +406,39 @@ describe('the bucket of cases that keep going wrong', () => {
     expect(before.a.strikes).toBe(2)
   })
 })
+
+describe('the type of a wrong execution', () => {
+  it('flagWrong records the diagnosed type, a named cause wins over unknown', () => {
+    let a = flagWrong(armAttempt(0), 'unknown')
+    expect(a.mistake).toBe('unknown')
+    a = flagWrong(a, 'other_case')
+    expect(a.mistake).toBe('other_case')
+    a = flagWrong(a, 'unknown')
+    expect(a.mistake).toBe('other_case')
+    // without a type the old behaviour stands
+    expect(flagWrong(armAttempt(0))).toEqual({...armAttempt(0), wrong: true})
+  })
+
+  it('the type survives a retry and reaches the record', () => {
+    const a = retryAttempt(flagWrong(armAttempt(0), 'inverse'), 1000)
+    expect(a.mistake).toBe('inverse')
+    const r = completeAttempt(noteFirstMove(a, 1500), 2500, {key: 'k', page: 0, index: 0})
+    expect(r.mistake).toBe('inverse')
+    expect(r.wrong).toBe(true)
+  })
+
+  it('a clean record carries no type', () => {
+    const r = completeAttempt(armAttempt(0), 100, {key: 'k', page: 0, index: 0})
+    expect('mistake' in r).toBe(false)
+  })
+
+  it('the bucket keeps how a case went wrong', () => {
+    let t = updateTrouble({}, [record({key: 'a', wrong: true, mistake: 'inverse'})], {}, 1)
+    expect(t.a).toEqual({strikes: 3, lastAt: 1, mistake: 'inverse'})
+    // a later wrong execution without a type keeps the known one
+    t = updateTrouble(t, [record({key: 'a', wrong: true})], {}, 2)
+    expect(t.a.mistake).toBe('inverse')
+    t = updateTrouble(t, [record({key: 'a', wrong: true, mistake: 'almost'})], {}, 3)
+    expect(t.a.mistake).toBe('almost')
+  })
+})

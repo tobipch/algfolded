@@ -6,6 +6,8 @@ import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {computed} from "vue";
 import {useSettingsStore} from "@/stores/SettingsStore";
 import {moveFace, moveAmount, amountToMove} from "@/helpers/scramble_utils";
+import {useMistakeStore} from "@/stores/MistakeStore";
+import {mistakeSentence} from "@/helpers/mistake_text";
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 
@@ -13,6 +15,7 @@ const session = useSessionStore()
 const settings = useSettingsStore()
 const bt = useBluetoothCubeStore()
 const algset = useAlgsetStore()
+const mistakes = useMistakeStore()
 const scramble = computed(() => session.currentScramble ?? t("timer.no_scramble"))
 
 // Letter-pair mode hides the scramble and shows the case's label instead, so the
@@ -33,6 +36,18 @@ const upcomingPairs = computed(() =>
 // wrong alg): tells the user to spin the bottom or top layer 360° to reset the case.
 const showResetHint = computed(() =>
     letterPairMode.value && bt.connected && !bt.paused && bt.tooFarFromSolved)
+
+// What the cube says went wrong instead, shown above the reset hint.
+const mistakeText = computed(() => {
+  if (!showResetHint.value || !bt.diagnosis) return ''
+  const caseId = session.store.currentKey
+  return mistakeSentence(bt.diagnosis, {
+    caseId,
+    inverseId: caseId ? mistakes.inverseIdOf(caseId) : null,
+    label: (id) => algset.caseLabel(id),
+    t,
+  })
+})
 
 // The green move-by-move overlay only applies to the physical scramble flow.
 // In letter-pair mode there is nothing to scramble, so it is suppressed.
@@ -124,6 +139,9 @@ const displayMoves = computed(() => {
     </span>
   </h3>
   <div v-if="showResetHint" class="reset-hint text-warning small mt-1">
+    <div v-if="mistakeText" class="mistake-text fw-bold">
+      <i class="bi bi-exclamation-triangle"></i> {{ mistakeText }}
+    </div>
     <i class="bi bi-arrow-repeat"></i> {{ $t("timer.reset_hint") }}
   </div>
   <div v-else-if="selfPaced" class="text-muted small mt-1">

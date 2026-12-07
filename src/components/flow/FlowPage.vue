@@ -10,6 +10,8 @@ import {msToClock} from "@/helpers/time_formatter";
 const props = defineProps({
   clockMs: {type: Number, default: 0},
   wrongFeedback: {type: Boolean, default: false},
+  // the diagnosed cause, replacing the generic line when there is one
+  wrongText: {type: String, default: ''},
 })
 defineEmits(['finish'])
 
@@ -57,7 +59,7 @@ const clock = computed(() => msToClock(props.clockMs))
     </div>
 
     <p class="flow-feedback mt-3 mb-0" :class="{invisible: !wrongFeedback}">
-      {{ $t('flow.wrong_execution') }}
+      {{ wrongText || $t('flow.wrong_execution') }}
     </p>
 
     <slot/>

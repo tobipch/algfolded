@@ -91,14 +91,14 @@ watch(() => btStore.resetSignal, (val) => {
 // Start tracking when a new scramble appears and BT cube is connected
 watch(() => sessionStore.currentScramble, (scramble) => {
   if (btStore.connected && scramble) {
-    btStore.startTracking(scramble)
+    btStore.startTracking(scramble, sessionStore.store.currentKey)
   }
 })
 
 // Also start tracking when BT cube connects while a scramble is already shown
 watch(() => btStore.connected, (isConnected) => {
   if (isConnected && sessionStore.currentScramble) {
-    btStore.startTracking(sessionStore.currentScramble)
+    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
   }
 })
 
@@ -107,7 +107,7 @@ watch(() => btStore.connected, (isConnected) => {
 watch(() => settings.store.letterPairMode, () => {
   if (btStore.connected && sessionStore.currentScramble
       && sessionStore.timerState === TimerState.NOT_RUNNING) {
-    btStore.startTracking(sessionStore.currentScramble)
+    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
   }
 })
 
@@ -226,7 +226,7 @@ onMounted(() => {
   sessionStore.observingResult = Math.max(sessionStore.stats().length - 1, 0)
   // Start BT tracking if cube was already connected before navigating here
   if (btStore.connected && sessionStore.currentScramble) {
-    btStore.startTracking(sessionStore.currentScramble)
+    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
   }
 });
 

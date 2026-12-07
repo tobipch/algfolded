@@ -54,6 +54,7 @@ rest of the app reads case data from.
 | `FlowStore` | a flow run: pages of five cases, its own timing, the history of finished runs, and the bucket of cases that keep going wrong |
 | `BluetoothCubeStore` | **the** smart cube connection, the virtual cube, gestures |
 | `SolveSyncStore` | the cloud queue for solves |
+| `MistakeStore` | naming a wrong execution for the case on screen (`helpers/mistake_diagnosis.ts`) and the per-algset tally of confusions under `algfolded_confusions` |
 | `SettingsStore` | all user settings, one flat persisted object |
 | `LetterSchemeStore`, `PresetStore`, `NotesStore`, `CustomAlgsStore`, `PreferredAlgStore`, `AuthStore`, `ThemeStore`, `DisplayStore` | as named |
 
@@ -118,7 +119,7 @@ local `store.stats` entry instead.
   `tooFarFromSolved`; they never open a connection or restructure its lifecycle.
 - **Keep detection and timing logic pure.** `src/helpers/` holds the modules
   with no store or DOM dependency (`srs.js`, `alg_match.js`, `scramble_utils.js`,
-  `flow_timing.ts`), and they are tested directly.
+  `flow_timing.ts`, `mistake_diagnosis.ts`), and they are tested directly.
 - **Four languages.** Every user-visible string needs a key in
   `src/assets/i18n/{en,de,fr,it}.json`. There is no fallback worth shipping.
 - **Existing users see no change until they ask for one.** New behaviour goes

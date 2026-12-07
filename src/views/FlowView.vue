@@ -12,6 +12,8 @@ import {useSelectedStore} from "@/stores/SelectedStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore";
 import {useDisplayStore} from "@/stores/DisplayStore";
+import {useMistakeStore} from "@/stores/MistakeStore";
+import {mistakeSentence} from "@/helpers/mistake_text";
 
 // Flow mode. Five cases at a time, back to back, nothing else on screen.
 //
@@ -29,6 +31,7 @@ const selected = useSelectedStore()
 const algset = useAlgsetStore()
 const bt = useBluetoothCubeStore()
 const display = useDisplayStore()
+const mistakes = useMistakeStore()
 
 const showHint = ref(false)
 const wrongFeedback = ref(false)
@@ -37,6 +40,21 @@ let ticker = null
 let advanceTimer = null
 
 const currentKey = computed(() => flow.currentCase?.key ?? null)
+
+// What the cube says was executed instead. Kept while the wrong feedback is
+// up, even after the user starts undoing (the cube store clears its own copy
+// on every move).
+const wrongDiagnosis = ref(null)
+const wrongText = computed(() => {
+  if (!wrongFeedback.value || !wrongDiagnosis.value) return ''
+  const caseId = currentKey.value
+  return mistakeSentence(wrongDiagnosis.value, {
+    caseId,
+    inverseId: caseId ? mistakes.inverseIdOf(caseId) : null,
+    label: (id) => algset.caseLabel(id),
+    t,
+  })
+})
 
 const beginRun = () => {
   if (selected.totalCasesSelected() === 0 || !algset.loaded) {
@@ -61,14 +79,14 @@ watch(() => flow.armSeq, () => {
   showHint.value = false
   wrongFeedback.value = false
   const item = flow.currentCase
-  if (bt.connected && item?.scramble) bt.startTracking(item.scramble)
+  if (bt.connected && item?.scramble) bt.startTracking(item.scramble, item.key)
 }, {flush: 'sync'})
 
 // The cube arriving mid-run does not change how the run is scored (that was
 // fixed at start), but the current case can still be armed against it.
 watch(() => bt.connected, (isConnected) => {
   if (isConnected && flow.active && !flow.finished && flow.currentCase?.scramble) {
-    bt.startTracking(flow.currentCase.scramble)
+    bt.startTracking(flow.currentCase.scramble, flow.currentCase.key)
   }
 })
 
@@ -119,7 +137,8 @@ watch(() => bt.resetSignal, (v) => {
 // The cube stopped in a state this case cannot reach: a wrong execution.
 watch(() => bt.tooFarFromSolved, (far) => {
   if (!far || !flow.active || flow.finished || !flow.tracked) return
-  flow.noteWrong()
+  wrongDiagnosis.value = bt.diagnosis
+  flow.noteWrong(bt.diagnosis?.type ?? null)
   wrongFeedback.value = true
 })
 
@@ -179,6 +198,7 @@ onUnmounted(() => {
         v-else
         :clockMs="clockMs"
         :wrongFeedback="wrongFeedback"
+        :wrongText="wrongText"
         @finish="flow.finish()">
       <AlgHint v-if="showHint && currentKey" :caseKey="currentKey"/>
     </FlowPage>
