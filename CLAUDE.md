@@ -51,7 +51,7 @@ rest of the app reads case data from.
 | `AlgsetStore` | the active set, its cases, the hierarchy, case labels |
 | `SelectedStore` | which cases the user selected |
 | `SessionStore` | the run: case picking, the timer state machine, stats, SRS |
-| `FlowStore` | a flow run: pages of five cases, its own timing, the history of finished runs, and the bucket of cases that keep going wrong |
+| `FlowStore` | a flow run: a queue of cases with the next four in view, its own timing, the history of finished runs, and the bucket of cases that keep going wrong |
 | `BluetoothCubeStore` | **the** smart cube connection, the virtual cube, gestures |
 | `SolveSyncStore` | the cloud queue for solves |
 | `MistakeStore` | naming a wrong execution for the case on screen (`helpers/mistake_diagnosis.ts`) and the per-algset tally of confusions under `algfolded_confusions` |
@@ -82,6 +82,10 @@ Per-solve history still goes through `recordSolve` and nowhere else.
 weighting (`src/helpers/srs.js`: per-case EMA, `caseWeight`,
 `weightedRandomPick`), a recency cooldown, the zero-count-first rule, and the
 recap mode. Anything that needs a case asks them; do not write a second picker.
+A case is weighted by its times only from `MIN_SOLVES_WEIGHTED` solves on;
+before that it counts as unseen. `{uniform: true}` skips the weighting: flow is plain
+random, and slow or wrong cases are drilled from its bucket instead. Flow passes the cases already in the run as `avoid`, so a run
+brings every selected case once before any comes again (`FlowStore.fillQueue`).
 
 ### Recording a solve
 
@@ -114,12 +118,24 @@ local `store.stats` entry instead.
   a connected cube. The "timed" checkbox is hidden in flow because flow does not
   use the timer; the summary omits TPS and the per-case tables when there was no
   cube to measure them.
+- **Diagnosing tracking problems:** `cubelog` anywhere in the URL switches on
+  a cube log (`cube_log.ts`, fed by `BluetoothCubeStore`, a small bar to
+  download or stop it). It records every turn the library handed over (live,
+  recovered from history, or guessed), every state a btcube-web cube reported
+  checked against the turns received, and every arm, re-arm and solve. Ask a
+  user for that file before guessing at a cube-specific bug.
+  One QiYi quirk is known from such a log: a packet names a turn while the
+  state it carries says nothing moved, and btcube-web guesses the turn back.
+  The store then also follows the case as if that face had turned
+  (`taken_back_turn.ts`) and counts it solved when either cube is.
 - **The smart cube connection has exactly one owner**, `BluetoothCubeStore`.
   Views subscribe to its `phase`, `resetSignal`, `hintSignal` and
   `tooFarFromSolved`; they never open a connection or restructure its lifecycle.
 - **Keep detection and timing logic pure.** `src/helpers/` holds the modules
   with no store or DOM dependency (`srs.js`, `alg_match.js`, `scramble_utils.js`,
-  `flow_timing.ts`, `mistake_diagnosis.ts`), and they are tested directly.
+  `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`, `cube_log.ts`,
+  `taken_back_turn.ts`, `mistake_diagnosis.ts`), and
+  they are tested directly.
 - **Four languages.** Every user-visible string needs a key in
   `src/assets/i18n/{en,de,fr,it}.json`. There is no fallback worth shipping.
 - **Existing users see no change until they ask for one.** New behaviour goes

@@ -1,9 +1,28 @@
 import {defineStore} from 'pinia'
-import {ref} from 'vue'
+import {ref, shallowRef} from 'vue'
 import {invertMove, moveFace, moveAmount, amountToMove, buildMoveRemap} from '@/helpers/scramble_utils'
 import {useDisplayStore} from '@/stores/DisplayStore'
 import {useSettingsStore} from '@/stores/SettingsStore'
 import {useMistakeStore} from '@/stores/MistakeStore'
+import {createSpinDetector} from '@/helpers/spin_gesture'
+import {piecesOff as countPiecesOff} from '@/helpers/cancellation'
+import {createCubeLog} from '@/helpers/cube_log'
+import {takenBackTurn} from '@/helpers/taken_back_turn'
+import {readJson, writeJson} from '@/helpers/namespaced_storage'
+
+// The diagnostic cube log (cube_log.ts) is off for everyone. "cubelog"
+// anywhere in the address switches it on, and it stays on (across reloads and
+// the redirect of a share link) until it is stopped from its own bar.
+const CUBE_LOG_KEY = 'algfolded_cubelog'
+const cubeLogRequested = () => {
+    try {
+        if (typeof location !== 'undefined' && /cubelog/i.test(location.href)) {
+            writeJson(CUBE_LOG_KEY, true)
+            return true
+        }
+    } catch (_) {}
+    return readJson(CUBE_LOG_KEY, false) === true
+}
 
 let kpuzzlePromise = null
 async function getKPuzzle() {
@@ -45,6 +64,66 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     const forceLetterPair = ref(false)
     const letterPairArming = () => forceLetterPair.value || useSettingsStore().store.letterPairMode
 
+    // --- Diagnostic cube log ---------------------------------------------------
+    const cubeLog = createCubeLog()
+    const cubeLogOn = ref(cubeLogRequested())
+    const cubeLogSize = ref(0)
+    const cubeLogMismatches = ref(0)
+    const logEvent = (k, data = {}) => {
+        if (!cubeLogOn.value) return
+        cubeLog.push(k, data)
+        cubeLogSize.value = cubeLog.size
+    }
+    // a turn as the cube library handed it over, before the app sees it
+    const logLib = (move, event) => {
+        if (!cubeLogOn.value) return
+        cubeLog.libTurn(move, event || {})
+        cubeLogSize.value = cubeLog.size
+    }
+    // a full state the cube reported (btcube-web only)
+    const logState = (type, pattern) => {
+        if (!cubeLogOn.value || !pattern) return
+        cubeLog.cubeState(type, pattern)
+        cubeLogSize.value = cubeLog.size
+        cubeLogMismatches.value = cubeLog.mismatches
+    }
+    const startCubeLog = () => {
+        cubeLogOn.value = true
+        writeJson(CUBE_LOG_KEY, true)
+    }
+    const stopCubeLog = () => {
+        cubeLogOn.value = false
+        writeJson(CUBE_LOG_KEY, false)
+        cubeLog.clear()
+        cubeLogSize.value = 0
+        cubeLogMismatches.value = 0
+    }
+    // Everything needed to replay the session offline: the settings that shape
+    // how turns are read, and the build that read them.
+    const cubeLogDump = () => {
+        const settings = useSettingsStore().store
+        return cubeLog.dump({
+            build: typeof __BUILD_SHA__ !== 'undefined' ? __BUILD_SHA__ : 'dev',
+            savedAt: new Date().toISOString(),
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
+            device: deviceName.value,
+            cubeOrientation: settings.cubeOrientation,
+            letterPairMode: settings.letterPairMode,
+            timedMode: settings.timedMode,
+        })
+    }
+    const downloadCubeLog = () => {
+        const blob = new Blob([JSON.stringify(cubeLogDump())], {type: 'application/json'})
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = 'algfolded-cubelog-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json'
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
+
     // Letter-pair mode: true when the solving cube is far from solved (likely a
     // wrong alg), used to surface the "spin the bottom layer to reset" hint.
     const tooFarFromSolved = ref(false)
@@ -58,6 +137,15 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // Moves of the finished solve, for algorithm detection. Set when the cube
     // reaches solved; consumed (and cleared) by the session store's stopTimer.
     const lastSolveMoves = ref(null)
+    // When each of those moves arrived (Date.now()), and whether the solve
+    // finished the next case as well (see "Cancellations" below). Together
+    // with the case's start state that is everything needed to tell where the
+    // first case ended.
+    const lastSolveTimes = ref(null)
+    const lastSolveCombined = ref(false)
+    // With `lastSolveCombined`: the scramble of the next case it finished.
+    const lastSolveNext = ref(null)
+    const lastSolveStart = shallowRef(null)
 
     // What went wrong, once the far check fired: a Diagnosis from
     // helpers/mistake_diagnosis, or null. Cleared by every move.
@@ -71,6 +159,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
 
     // Internal (not exposed)
     let solveMoves = []           // moves made since the solving phase began
+    let solveMoveTimes = []       // arrival time of each of solveMoves
     let cube = null               // underlying brand-specific connection object
     let cubeDisconnect = null     // brand-specific disconnect fn
     let gattDevice = null         // BluetoothDevice for gattserverdisconnected listener
@@ -98,12 +187,96 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     const startPattern = () =>
         expectedPatterns.length > 0 ? expectedPatterns[expectedPatterns.length - 1] : null
 
+    // --- Turns between two cases --------------------------------------------
+    // Arming the next case is asynchronous, and QiYi cubes deliver several
+    // turns in one packet under fast turning. Flowing from one case into the
+    // next, the solving turn and the first turns of the next case can arrive
+    // together, before the next case is armed; arming would then drop them and
+    // the next case could never come back to solved. Turns made after a solve
+    // are therefore kept and replayed onto the next case, if it is armed soon
+    // after (it normally is within the same task). Letter-pair arming only:
+    // there the next case starts from wherever the cube is.
+    const CARRY_MS = 1000
+    let carry = null // {at, moves: [{move, cubeTime}]} since the last solve
+
+    // --- Cancellations -------------------------------------------------------
+    // Flowing into the next case, the end of one algorithm and the start of
+    // the next can cancel, and the cube for the current case then never passes
+    // through solved. When the caller names the case after this one, a second
+    // virtual cube starts from both scrambles applied (the next case's, then
+    // this one's): the user's moves bring it to solved exactly when both cases
+    // are done, however the moves between them cancelled. Without a
+    // cancellation the current case reaches solved first and finishes as
+    // usual, so nothing changes for anyone who does not cancel.
+    let nextScramble = null
+    let comboStart = null
+    let comboPattern = null
+
+    const initCombo = (kpuzzle) => {
+        comboStart = null
+        if (nextScramble && letterPairArming() && scrambleMoves.value.length > 0) {
+            try {
+                comboStart = kpuzzle.defaultPattern()
+                    .applyAlg(nextScramble).applyAlg(scrambleMoves.value.join(' '))
+            } catch (_) { comboStart = null }
+            // The next case undoes this one (a case followed by its inverse):
+            // the combined cube starts solved and would go off on any
+            // net-identity wobble. Both still finish one after the other.
+            if (comboStart && comboStart.isIdentical(kpuzzle.defaultPattern())) comboStart = null
+        }
+        comboPattern = comboStart
+    }
+
+    // --- Turns the cube took back (QiYi, see taken_back_turn.ts) ------------
+    // When the cube reports a turn that its own state then denies, the case is
+    // also followed as if that face had turned, either way. Each entry is such
+    // an alternative virtual cube; `at` is where in solveMoves the turn would
+    // have been, so a solve through it records the alg as executed.
+    const MAX_DOUBTED = 4
+    let doubted = [] // [{turn, at, pattern}]
+
+    const doubtTurn = (rawMove) => {
+        if (phase.value !== 'solving' || !cubePattern || !solvedPattern) return
+        const remap = buildMoveRemap(useSettingsStore().store.cubeOrientation)
+        const face = moveFace(remap ? remap(rawMove) : rawMove)
+        for (const turn of [face, face + "'"]) {
+            try { doubted.push({turn, at: solveMoves.length, pattern: cubePattern.applyMove(turn)}) } catch (_) {}
+        }
+        if (doubted.length > MAX_DOUBTED) doubted = doubted.slice(-MAX_DOUBTED)
+        logEvent('doubt', {raw: rawMove})
+        checkSolved()
+    }
+
     // Cube reached solved: freeze the executed moves for alg detection and
-    // finish the attempt.
-    const finishSolve = () => {
+    // finish the attempt. `combined`: the next case was finished with it.
+    const finishSolve = (combined = false) => {
+        logEvent('solved', {combined, moves: solveMoves.length})
+        if (letterPairArming()) carry = {at: performance.now(), moves: []}
         lastSolveMoves.value = solveMoves.slice()
+        lastSolveTimes.value = solveMoveTimes.slice()
+        lastSolveCombined.value = combined
+        lastSolveNext.value = combined ? nextScramble : null
+        lastSolveStart.value = startPattern()
         solveMoves = []
+        solveMoveTimes = []
+        doubted = []
         phase.value = 'idle'
+    }
+
+    // After a solving move: done, done together with the next case, or not yet.
+    const checkSolved = () => {
+        if (!cubePattern || !solvedPattern) return false
+        if (cubePattern.isIdentical(solvedPattern)) { finishSolve(); return true }
+        if (comboPattern && comboPattern.isIdentical(solvedPattern)) { finishSolve(true); return true }
+        const hit = doubted.find(d => d.pattern.isIdentical(solvedPattern))
+        if (hit) {
+            solveMoves.splice(hit.at, 0, hit.turn)
+            solveMoveTimes.splice(hit.at, 0, solveMoveTimes[hit.at - 1] ?? Date.now())
+            logEvent('doubt_solved', {turn: hit.turn})
+            finishSolve()
+            return true
+        }
+        return false
     }
 
     // Hand the executed moves of the last finished solve to the caller
@@ -120,16 +293,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // relative to solved. 0 = solved; a wrong LTCT alg leaves at least 3 off.
     const piecesOff = (pattern) => {
         try {
-            const a = pattern.patternData, b = solvedPattern.patternData
-            let off = 0
-            for (const orbit in a) {
-                if (/CENTER/i.test(orbit)) continue
-                const oa = a[orbit], ob = b[orbit]
-                for (let i = 0; i < oa.pieces.length; i++) {
-                    if (oa.pieces[i] !== ob.pieces[i] || (oa.orientation[i] ?? 0) !== (ob.orientation[i] ?? 0)) off++
-                }
-            }
-            return off
+            return countPiecesOff(pattern, solvedPattern)
         } catch (_) {
             return 99 // if we can't tell, assume far so the hint can still show
         }
@@ -155,46 +319,19 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 // A named cause is worth more than a later "not recognised".
                 if (d && (!caseMistake || d.type !== 'unknown')) caseMistake = {caseId: trackedCaseId, diagnosis: d}
                 tooFarFromSolved.value = true
+                logEvent('too_far', {off: piecesOff(cubePattern)})
             }
         }, FAR_IDLE_MS)
     }
 
-    // Detect a full 360° spin of the bottom (D) or top (U) layer used as a
-    // "reset this case" gesture: e.g. D D D D, D' D' D' D', D2 D2 (or the same
-    // with U). These are all net-identity, so they never appear in real algs.
-    // Returns true once a full spin completes. The buffer only ever holds moves
-    // of a single face — switching faces (D→U or vice versa) starts over.
-    let resetGestureMoves = []
-    const checkResetGesture = (move) => {
-        const face = moveFace(move)
-        if (face !== 'D' && face !== 'U') { resetGestureMoves = []; return false }
-        // Switching reset face starts the gesture over.
-        if (resetGestureMoves.length > 0 && moveFace(resetGestureMoves[0]) !== face) {
-            resetGestureMoves = []
-        }
-        resetGestureMoves.push(move)
-        if (resetGestureMoves.length > 4) resetGestureMoves = resetGestureMoves.slice(-4)
-        const last4 = resetGestureMoves.slice(-4)
-        if (last4.length === 4 && (last4.every(m => m === face) || last4.every(m => m === face + "'"))) return true
-        const last2 = resetGestureMoves.slice(-2)
-        if (last2.length === 2 && last2.every(m => m === face + '2')) return true
-        return false
-    }
-
-    // Detect a full 360° spin of the left (L) layer used as a "show me the
-    // algorithm" gesture: L L L L, L' L' L' L', or L2 L2. Net-identity, so it
-    // never appears in a real alg and leaves the cube state untouched.
-    let hintGestureMoves = []
-    const checkHintGesture = (move) => {
-        if (moveFace(move) !== 'L') { hintGestureMoves = []; return false }
-        hintGestureMoves.push(move)
-        if (hintGestureMoves.length > 4) hintGestureMoves = hintGestureMoves.slice(-4)
-        const last4 = hintGestureMoves.slice(-4)
-        if (last4.length === 4 && (last4.every(m => m === 'L') || last4.every(m => m === "L'"))) return true
-        const last2 = hintGestureMoves.slice(-2)
-        if (last2.length === 2 && last2.every(m => m === 'L2')) return true
-        return false
-    }
+    // "Reset this case": a full spin of the bottom (D) or top (U) layer, and
+    // "show me the algorithm": a full spin of the left (L) layer. Both are
+    // net-identity, so they never appear in real algs and leave the cube state
+    // untouched. The turns have to follow each other quickly (see
+    // spin_gesture.ts), so the last turn of a failed attempt is not counted
+    // into the spin that follows it.
+    const resetGesture = createSpinDetector(['D', 'U'])
+    const hintGesture = createSpinDetector(['L'])
 
     // After every physical move, check whether the cube now matches any expected
     // scramble state near the current position. If it does, snap position and
@@ -238,6 +375,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     const onGattDisconnect = () => {
         if (tearingDown || !connected.value) return
         const display = useDisplayStore()
+        logEvent('link_lost')
         cleanupConnection()
         display.showToast('Smart cube connection lost — tap the bluetooth icon to reconnect', 'danger')
     }
@@ -297,7 +435,26 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         cubeDisconnect = () => { try { c.commands.disconnect() } catch (_) {} }
         connected.value = true
         deviceName.value = c.device?.name || 'Smart Cube'
-        subscriptions.push(c.events.moves.subscribe(event => onMove(event.move)))
+        // QiYi cubes count time in ticks of 1/1.6 ms; MoYu reports ms.
+        const ticksPerMs = /^QY-/.test(c.device?.name || '') ? 1.6 : 1
+        logEvent('connect', {device: deviceName.value, lib: 'btcube-web'})
+        // The turns of one packet, until the state that closes it arrives.
+        let packetTurns = []
+        subscriptions.push(c.events.moves.subscribe(event => {
+            logLib(event.move, event)
+            packetTurns.push({move: event.move, cubeTimestamp: event.cubeTimestamp})
+            onMove(event.move, event.cubeTimestamp != null ? event.cubeTimestamp / ticksPerMs : null)
+        }))
+        if (c.events.state) {
+            subscriptions.push(c.events.state.subscribe(event => {
+                logState(event.type, event.pattern)
+                const turns = packetTurns
+                packetTurns = []
+                const reference = solvedPattern || event.pattern
+                const taken = reference && !paused.value ? takenBackTurn(turns, reference) : null
+                if (taken) doubtTurn(taken)
+            }))
+        }
         subscriptions.push(c.events.info.subscribe(event => {
             if ('battery' in event) battery.value = event.battery
         }))
@@ -414,11 +571,13 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         cubeDisconnect = () => { try { conn.disconnect() } catch (_) {} }
         connected.value = true
         deviceName.value = conn.deviceName || 'GAN Smart Cube'
+        logEvent('connect', {device: deviceName.value, lib: 'gan-web-bluetooth'})
         // The library exposes the BluetoothDevice; keep it for liveness polling.
         gattDevice = conn.device || null
         subscriptions.push(conn.events$.subscribe(event => {
             if (event.type === 'MOVE') {
-                onMove(event.move)
+                logLib(event.move, event)
+                onMove(event.move, event.cubeTimestamp)
             } else if (event.type === 'BATTERY') {
                 battery.value = event.batteryLevel
             } else if (event.type === 'DISCONNECT') {
@@ -540,6 +699,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (tearingDown) return
         tearingDown = true
         try {
+            logEvent('disconnect')
             stopLivenessMonitor()
             for (const s of subscriptions) { try { s.unsubscribe() } catch (_) {} }
             subscriptions = []
@@ -576,15 +736,19 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // any state — we only ever track relative moves).
     const initVirtualState = (kpuzzle) => {
         solvedPattern = kpuzzle.defaultPattern()
+        carry = null
         correctionMoves.value = []
         pendingFaceTurn.value = null
         tooFarFromSolved.value = false
         diagnosis.value = null
-        resetGestureMoves = []
-        hintGestureMoves = []
+        resetGesture.clear()
+        hintGesture.clear()
         solveMoves = []
+        solveMoveTimes = []
+        doubted = []
         clearIdleTimer()
         computeExpectedPatterns(kpuzzle)
+        initCombo(kpuzzle)
 
         if (letterPairArming() && scrambleMoves.value.length > 0) {
             // Jump the virtual cube straight to the fully-scrambled state.
@@ -598,20 +762,36 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         }
     }
 
-    /** @param {string} scrambleString @param {string | null} [caseId] the case being armed */
-    const startTracking = async (scrambleString, caseId = null) => {
+    // `nextScrambleString`: the case that comes after this one, when the
+    // caller knows it, so a cancellation into it can be recognised. `caseId`:
+    // the case being armed, so a wrong execution can be named and booked.
+    /** @param {string} scrambleString @param {string | null} [nextScrambleString] @param {string | null} [caseId] */
+    const startTracking = async (scrambleString, nextScrambleString = null, caseId = null) => {
         if (!scrambleString) return
         if (caseId !== trackedCaseId) caseMistake = null
         trackedCaseId = caseId
         scrambleMoves.value = scrambleString.split(' ').filter(m => m.length > 0)
+        nextScramble = nextScrambleString || null
         // Track physical cube state; solved detection triggers when the cube
         // returns to solved after scrambling + solving (normal mode) or after
         // executing the solution (letter-pair mode).
+        const pending = carry
         const kpuzzle = await getKPuzzle()
         initVirtualState(kpuzzle)
+        const replay = pending && phase.value === 'awaiting_solve'
+            && performance.now() - pending.at <= CARRY_MS
+        logEvent('arm', {
+            scramble: scrambleString, next: nextScramble, letterPair: letterPairArming(),
+            phase: phase.value, carried: replay ? pending.moves.length : 0,
+        })
+        if (pending && phase.value === 'awaiting_solve'
+            && performance.now() - pending.at <= CARRY_MS) {
+            for (const t of pending.moves) onMove(t.move, t.cubeTime)
+        }
     }
 
     const resetTracking = () => {
+        logEvent('untrack')
         phase.value = 'idle'
         scrambleMoves.value = []
         position.value = 0
@@ -622,17 +802,23 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         diagnosis.value = null
         trackedCaseId = null
         caseMistake = null
-        resetGestureMoves = []
-        hintGestureMoves = []
+        resetGesture.clear()
+        hintGesture.clear()
         solveMoves = []
+        solveMoveTimes = []
         clearIdleTimer()
         cubePattern = null
         solvedPattern = null
         expectedPatterns = []
+        nextScramble = null
+        comboStart = null
+        comboPattern = null
+        doubted = []
+        carry = null
     }
 
-    const pauseTracking = () => { paused.value = true }
-    const resumeTracking = () => { paused.value = false }
+    const pauseTracking = () => { paused.value = true; logEvent('pause') }
+    const resumeTracking = () => { paused.value = false; logEvent('resume') }
 
     // Re-arm tracking for the current case from the beginning. In normal mode
     // this resets the virtual cube to solved (re-sync after the physical cube is
@@ -643,6 +829,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const kpuzzle = await getKPuzzle()
         paused.value = false
         initVirtualState(kpuzzle)
+        logEvent('rearm', {phase: phase.value})
     }
 
     const advancePosition = () => {
@@ -652,8 +839,14 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         }
     }
 
-    const onMove = (rawMove) => {
-        if (paused.value) return
+    // `cubeTime`: when the cube says the turn happened, in ms on its own clock,
+    // or null/undefined when it does not report one (see spin_gesture.ts).
+    /** @param {string} rawMove @param {number | null} [cubeTime] */
+    const applyTurn = (rawMove, cubeTime = null) => {
+        if (paused.value) return 'paused'
+        if (carry && phase.value === 'idle' && performance.now() - carry.at <= CARRY_MS) {
+            carry.moves.push({move: rawMove, cubeTime})
+        }
 
         // Remap move based on cube orientation setting
         const settings = useSettingsStore()
@@ -666,26 +859,34 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (cubePattern) {
             try { cubePattern = cubePattern.applyMove(move) } catch (_) {}
         }
+        if (comboPattern) {
+            try { comboPattern = comboPattern.applyMove(move) } catch (_) {}
+        }
+        for (const d of doubted) {
+            try { d.pattern = d.pattern.applyMove(move) } catch (_) {}
+        }
 
         // Reset gesture: a full 360° spin of the bottom layer re-arms the case.
         // It's net-identity, so the cube state is unchanged before we re-init.
-        if (checkResetGesture(move)) {
-            resetGestureMoves = []
+        const time = {cube: cubeTime ?? null, local: performance.now()}
+        if (resetGesture.push(move, time)) {
             resetSignal.value++
             resetToSolved()
-            return
+            return 'reset'
         }
 
         // Help gesture: a full 360° spin of the left layer reveals the alg.
         // Net-identity, so the cube state is unchanged; strip the gesture's
         // stray L moves from the solution recording so alg detection is intact.
-        if (checkHintGesture(move)) {
-            hintGestureMoves = []
+        if (hintGesture.push(move, time)) {
             if (phase.value === 'solving') {
-                while (solveMoves.length && moveFace(solveMoves[solveMoves.length - 1]) === 'L') solveMoves.pop()
+                while (solveMoves.length && moveFace(solveMoves[solveMoves.length - 1]) === 'L') {
+                    solveMoves.pop()
+                    solveMoveTimes.pop()
+                }
             }
             hintSignal.value++
-            return
+            return 'hint'
         }
 
         const wasScrambling = phase.value === 'scrambling'
@@ -704,19 +905,21 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             // one move already solves it.
             phase.value = 'solving'
             solveMoves = [move]
-            if (cubePattern && solvedPattern && cubePattern.isIdentical(solvedPattern)) {
-                finishSolve()
-            }
+            solveMoveTimes = [Date.now()]
+            checkSolved()
         } else if (phase.value === 'solving') {
             solveMoves.push(move)
-            if (cubePattern && solvedPattern && cubePattern.isIdentical(solvedPattern)) {
-                finishSolve()
+            solveMoveTimes.push(Date.now())
+            if (checkSolved()) {
+                // done (alone or together with the next case)
             } else if (startPattern() && cubePattern && cubePattern.isIdentical(startPattern())) {
                 // The user undid their mistakes all the way back to the case's
                 // start position: restart the measurement (and the executed-
                 // move recording) from scratch — the next move re-starts the
                 // timer.
                 solveMoves = []
+                solveMoveTimes = []
+                doubted = []
                 phase.value = 'awaiting_solve'
             }
         }
@@ -729,8 +932,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // therefore requires a fresh full spin (D4/U4), while resetting *during*
         // the scramble keeps working.
         if (wasScrambling && phase.value === 'solving') {
-            resetGestureMoves = []
-            hintGestureMoves = []
+            resetGesture.clear()
+            hintGesture.clear()
         }
 
         // Refresh the "too far from solved" hint: any move clears it and re-arms
@@ -745,6 +948,22 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const m = caseMistake
         caseMistake = null
         return m && m.caseId === caseId ? m.diagnosis : null
+    }
+
+    // Every turn the app acts on. With the cube log on, it also records what the
+    // turn did: the phase before and after, and how far the case's virtual
+    // cube (and the combined one, across a cancellation) is from solved.
+    /** @param {string} rawMove @param {number | null} [cubeTime] */
+    const onMove = (rawMove, cubeTime = null) => {
+        if (!cubeLogOn.value) { applyTurn(rawMove, cubeTime); return }
+        const from = phase.value
+        const tag = applyTurn(rawMove, cubeTime)
+        const data = {raw: rawMove, from, to: phase.value}
+        if (tag) data.tag = tag
+        if (cubePattern && solvedPattern) data.off = countPiecesOff(cubePattern, solvedPattern)
+        if (comboPattern && solvedPattern) data.combo = countPiecesOff(comboPattern, solvedPattern)
+        if (cubeTime != null) data.ct = Math.round(cubeTime)
+        logEvent('move', data)
     }
 
     const processScrambleMove = (move) => {
@@ -909,6 +1128,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
         tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, warmupLibraries,
         diagnosis, consumeMistake,
+        cubeLogOn, cubeLogSize, cubeLogMismatches, startCubeLog, stopCubeLog, downloadCubeLog, cubeLogDump,
+        lastSolveTimes, lastSolveCombined, lastSolveNext, lastSolveStart,
         forceLetterPair,
         connect, disconnect, startTracking, resetTracking,
         pauseTracking, resumeTracking, resetToSolved, _getInternals

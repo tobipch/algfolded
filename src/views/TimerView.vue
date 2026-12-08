@@ -59,6 +59,10 @@ watch(() => btStore.hintSignal, (v) => { if (v) showHint.value = true })
 // Auto-hide when we move on to a different case.
 watch(currentSolveKey, () => { showHint.value = false })
 
+// Arm the cube for a case. The case after it goes along (letter pairs only,
+// see BluetoothCubeStore), so a cancellation into it is recognised.
+const armCube = (scramble) => btStore.startTracking(scramble, sessionStore.nextScramble(), sessionStore.store.currentKey)
+
 // Bluetooth cube auto start/stop
 watch(() => btStore.phase, (phase, oldPhase) => {
   // Timer starts when scrambling finishes (normal mode) or when the first
@@ -67,7 +71,11 @@ watch(() => btStore.phase, (phase, oldPhase) => {
     if (!untimed.value) sessionStore.startTimer()
   }
   if (oldPhase === 'solving' && phase === 'idle') {
-    if (untimed.value) {
+    if (btStore.lastSolveCombined) {
+      // The solve finished this case and the next one: book both.
+      sessionStore.stopCombined({timed: !untimed.value})
+      if (!untimed.value) sessionStore.timerState = TimerState.NOT_RUNNING
+    } else if (untimed.value) {
       sessionStore.advanceCase()
     } else {
       sessionStore.stopTimer()
@@ -91,14 +99,14 @@ watch(() => btStore.resetSignal, (val) => {
 // Start tracking when a new scramble appears and BT cube is connected
 watch(() => sessionStore.currentScramble, (scramble) => {
   if (btStore.connected && scramble) {
-    btStore.startTracking(scramble, sessionStore.store.currentKey)
+    armCube(scramble)
   }
 })
 
 // Also start tracking when BT cube connects while a scramble is already shown
 watch(() => btStore.connected, (isConnected) => {
   if (isConnected && sessionStore.currentScramble) {
-    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
+    armCube(sessionStore.currentScramble)
   }
 })
 
@@ -107,7 +115,7 @@ watch(() => btStore.connected, (isConnected) => {
 watch(() => settings.store.letterPairMode, () => {
   if (btStore.connected && sessionStore.currentScramble
       && sessionStore.timerState === TimerState.NOT_RUNNING) {
-    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
+    armCube(sessionStore.currentScramble)
   }
 })
 
@@ -226,7 +234,7 @@ onMounted(() => {
   sessionStore.observingResult = Math.max(sessionStore.stats().length - 1, 0)
   // Start BT tracking if cube was already connected before navigating here
   if (btStore.connected && sessionStore.currentScramble) {
-    btStore.startTracking(sessionStore.currentScramble, sessionStore.store.currentKey)
+    armCube(sessionStore.currentScramble)
   }
 });
 

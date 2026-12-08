@@ -27,7 +27,7 @@ const executeOn = async (caseId: string, moves: string[]) => {
     const bt = useBluetoothCubeStore()
     const {connectKeyboard, onMove} = bt._getInternals()
     connectKeyboard()
-    await bt.startTracking(algset.byId[caseId].scrambles[0], caseId)
+    await bt.startTracking(algset.byId[caseId].scrambles[0], null, caseId)
     vi.useFakeTimers()
     for (const m of moves) onMove(m)
     vi.advanceTimersByTime(2500)
