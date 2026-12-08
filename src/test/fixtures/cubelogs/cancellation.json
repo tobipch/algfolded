@@ -1,0 +1,175 @@
+{
+ "format": "algfolded-cubelog/1",
+ "meta": {
+  "build": "dev",
+  "savedAt": "2026-12-08T12:00:00.000Z",
+  "userAgent": "fixture",
+  "device": null,
+  "cubeOrientation": "",
+  "letterPairMode": false,
+  "timedMode": true
+ },
+ "dropped": 0,
+ "mismatches": 0,
+ "events": [
+  {
+   "at": 1000,
+   "k": "arm",
+   "scramble": "D R U R' D' R U' R'",
+   "next": "U2 D R' D' R U2 R' D R D'",
+   "letterPair": true,
+   "phase": "awaiting_solve",
+   "carried": 0
+  },
+  {
+   "at": 1150,
+   "k": "move",
+   "raw": "R",
+   "from": "awaiting_solve",
+   "to": "solving",
+   "off": 9,
+   "combo": 10
+  },
+  {
+   "at": 1300,
+   "k": "move",
+   "raw": "U",
+   "from": "solving",
+   "to": "solving",
+   "off": 14,
+   "combo": 14
+  },
+  {
+   "at": 1450,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8,
+   "combo": 8
+  },
+  {
+   "at": 1600,
+   "k": "move",
+   "raw": "D",
+   "from": "solving",
+   "to": "solving",
+   "off": 15,
+   "combo": 15
+  },
+  {
+   "at": 1750,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 18,
+   "combo": 18
+  },
+  {
+   "at": 1900,
+   "k": "move",
+   "raw": "U'",
+   "from": "solving",
+   "to": "solving",
+   "off": 13,
+   "combo": 14
+  },
+  {
+   "at": 2050,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8,
+   "combo": 10
+  },
+  {
+   "at": 2200,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 13,
+   "combo": 14
+  },
+  {
+   "at": 2350,
+   "k": "move",
+   "raw": "D'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8,
+   "combo": 9
+  },
+  {
+   "at": 2500,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 7,
+   "combo": 7
+  },
+  {
+   "at": 2650,
+   "k": "move",
+   "raw": "U2",
+   "from": "solving",
+   "to": "solving",
+   "off": 14,
+   "combo": 14
+  },
+  {
+   "at": 2800,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 13,
+   "combo": 13
+  },
+  {
+   "at": 2950,
+   "k": "move",
+   "raw": "D",
+   "from": "solving",
+   "to": "solving",
+   "off": 18,
+   "combo": 18
+  },
+  {
+   "at": 3100,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 15,
+   "combo": 16
+  },
+  {
+   "at": 3250,
+   "k": "move",
+   "raw": "D'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8,
+   "combo": 8
+  },
+  {
+   "at": 3400,
+   "k": "solved",
+   "combined": true,
+   "moves": 16
+  },
+  {
+   "at": 3400,
+   "k": "move",
+   "raw": "U2",
+   "from": "solving",
+   "to": "idle",
+   "off": 3,
+   "combo": 0
+  }
+ ]
+}

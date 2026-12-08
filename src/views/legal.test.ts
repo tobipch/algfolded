@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 // @ts-expect-error -- vue-i18n 9.2 ships types the "bundler" resolution can't
 // reach through its package.json "exports"; runtime import is fine.
@@ -15,6 +15,38 @@ import PrivacyView from '@/views/PrivacyView.vue'
 import ImprintView from '@/views/ImprintView.vue'
 import AppFooter from '@/components/AppFooter.vue'
 import { isConfigComplete, isLegalConfigComplete } from '@/legal_config'
+
+// The pages read the real legal_config.js, which the operator fills in. The
+// tests must not depend on whether that has happened yet, so the module is
+// replaced by a test config that each test sets up itself. The check
+// (isConfigComplete) stays the real one.
+const testConfig = vi.hoisted(() => ({} as Record<string, any>))
+const FILLED = {
+  operatorName: 'A. Muster',
+  addressLines: [] as string[],
+  email: 'kontakt@example.com',
+  phone: '',
+  lastUpdated: '2026-01-01',
+  hosting: {
+    frontend: 'Vercel Inc., Walnut, CA, USA',
+    database: 'Hostpoint AG, Rapperswil, Switzerland',
+  },
+  sourceCodeUrl: 'https://github.com/example/algfolded',
+}
+const PLACEHOLDERS = { ...FILLED, operatorName: 'TODO: Name', email: 'TODO: E-Mail' }
+const useConfig = (config: Record<string, any>) => {
+  for (const k of Object.keys(testConfig)) delete testConfig[k]
+  Object.assign(testConfig, structuredClone(config))
+}
+vi.mock('@/legal_config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/legal_config')>()
+  return {
+    ...actual,
+    legalConfig: testConfig,
+    isLegalConfigComplete: () => actual.isConfigComplete(testConfig),
+  }
+})
+beforeEach(() => useConfig(FILLED))
 
 // The legal pages have to say something in every language the app offers: a
 // missing key renders the key path itself ("privacy.rights.body"), which on an
@@ -130,9 +162,9 @@ describe('operator details', () => {
 })
 
 describe('unfilled operator details', () => {
+  beforeEach(() => useConfig(PLACEHOLDERS))
+
   it('are reported as incomplete while the placeholders are in place', () => {
-    // Flips to true once the operator fills in legal_config.js; the warning
-    // below then stops rendering.
     expect(isLegalConfigComplete()).toBe(false)
   })
 
@@ -141,6 +173,20 @@ describe('unfilled operator details', () => {
       const wrapper = mountLegal(view, 'de')
       expect(wrapper.find('.alert-warning').exists()).toBe(true)
     }
+  })
+})
+
+describe('filled operator details', () => {
+  it('are reported as complete', () => {
+    expect(isLegalConfigComplete()).toBe(true)
+  })
+
+  it('show no warning and print the operator on the imprint', () => {
+    for (const view of [PrivacyView, ImprintView]) {
+      const wrapper = mountLegal(view, 'de')
+      expect(wrapper.find('.alert-warning').exists()).toBe(false)
+    }
+    expect(mountLegal(ImprintView, 'de').text()).toContain('A. Muster')
   })
 })
 

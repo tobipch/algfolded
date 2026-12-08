@@ -1,0 +1,95 @@
+{
+ "format": "algfolded-cubelog/1",
+ "meta": {
+  "build": "dev",
+  "savedAt": "2026-12-08T12:00:00.000Z",
+  "userAgent": "fixture",
+  "device": null,
+  "cubeOrientation": "",
+  "letterPairMode": false,
+  "timedMode": true
+ },
+ "dropped": 0,
+ "mismatches": 0,
+ "events": [
+  {
+   "at": 1000,
+   "k": "arm",
+   "scramble": "D R U R' D' R U' R'",
+   "next": null,
+   "letterPair": true,
+   "phase": "awaiting_solve",
+   "carried": 0
+  },
+  {
+   "at": 2350,
+   "k": "move",
+   "raw": "R",
+   "from": "awaiting_solve",
+   "to": "solving",
+   "off": 9
+  },
+  {
+   "at": 2500,
+   "k": "move",
+   "raw": "U",
+   "from": "solving",
+   "to": "solving",
+   "off": 14
+  },
+  {
+   "at": 2650,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8
+  },
+  {
+   "at": 2800,
+   "k": "move",
+   "raw": "D",
+   "from": "solving",
+   "to": "solving",
+   "off": 15
+  },
+  {
+   "at": 2950,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 18
+  },
+  {
+   "at": 3100,
+   "k": "move",
+   "raw": "U'",
+   "from": "solving",
+   "to": "solving",
+   "off": 13
+  },
+  {
+   "at": 3250,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8
+  },
+  {
+   "at": 3400,
+   "k": "solved",
+   "combined": false,
+   "moves": 8
+  },
+  {
+   "at": 3400,
+   "k": "move",
+   "raw": "D'",
+   "from": "solving",
+   "to": "idle",
+   "off": 0
+  }
+ ]
+}
