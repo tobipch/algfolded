@@ -12,6 +12,7 @@ import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore"
 import {usePreferredAlgStore} from "@/stores/PreferredAlgStore"
 import {useCustomAlgsStore} from "@/stores/CustomAlgsStore"
 import {useDisplayStore} from "@/stores/DisplayStore"
+import {useMistakeStore} from "@/stores/MistakeStore"
 import {i18n} from "@/locale"
 import {splitCombined} from "@/helpers/cancellation"
 import {LEGACY_ALGSET_ID} from "@/algsets/registry"
@@ -386,6 +387,15 @@ export const useSessionStore = defineStore('session', () => {
         return out
     }
 
+    // A wrong execution the cube diagnosed on this case (since it was armed)
+    // is booked with it: the type (and the case it was confused with) goes into
+    // the local stats entry, a confusion into the per-set tally.
+    const bookMistake = (key) => {
+        const bt = useBluetoothCubeStore()
+        if (!bt.connected) return {}
+        return useMistakeStore().book(key, bt.consumeMistake(key))
+    }
+
     // Book one completed case: the session stats entry, the recap count, the
     // cloud queue, the "didn't know" flag and the SRS average. Deliberately
     // knows nothing about *which* case comes next or about the timer state
@@ -402,6 +412,7 @@ export const useSessionStore = defineStore('session', () => {
         const bt = useBluetoothCubeStore()
         const algUsed = detectExecutedAlg(key)
         const timing = consumeSolveTiming()
+        const mistake = bookMistake(key)
 
         store.stats.push({
             "i": index,
@@ -410,6 +421,7 @@ export const useSessionStore = defineStore('session', () => {
             "ms": ms,
             "clientId": clientId,
             ...timing,
+            ...mistake,
             ...(extra || {})
         })
         store.keysCount[key] = (store.keysCount[key] || 0) + 1;
@@ -478,6 +490,7 @@ export const useSessionStore = defineStore('session', () => {
         const key = store.currentKey
         detectExecutedAlg(key)
         consumeSolveTiming() // untimed: nothing is stored, but nothing may leak into the next case
+        bookMistake(key)
         store.keysCount[key]++
         untimedCount.value++
         lastPracticed.value = {key, scramble: store.currentScramble}

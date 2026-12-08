@@ -337,7 +337,9 @@
       "no_matches": "Keine Fälle passen zur Suche.",
       "best": "Beste",
       "sort_recall": "Längster Abruf zuerst",
-      "recall_title": "Mittlere Abrufzeit (Smart Cube): Fall angezeigt bis zum ersten Zug"
+      "recall_title": "Mittlere Abrufzeit (Smart Cube): Fall angezeigt bis zum ersten Zug",
+      "confusions_title": "Häufigste Verwechslungen",
+      "confusion_row": "{executed} statt {asked}"
     },
     "legal": {
       "privacy": "Datenschutz",
@@ -424,6 +426,15 @@
         "title": "Quellcode",
         "body": "Der vollständige Quellcode dieser Anwendung ist öffentlich einsehbar:"
       }
+    },
+    "mistake": {
+      "inverse": "Inverse gedreht ({actual} statt {expected})",
+      "inverse_plain": "Inverse gedreht",
+      "other_case": "Das war der Alg für {actual}, nicht {expected}",
+      "almost": "Fast gelöst: es fehlt noch {moves}",
+      "diverged": "Bis Zug {n} richtig, dann {actual} statt {expected}",
+      "diverged_stopped": "Bis Zug {n} richtig, als Nächstes käme {expected}",
+      "unknown": "Nicht erkannt"
     },
     "cube_log": {
       "recording": "Cube-Log: {n} Ereignisse",

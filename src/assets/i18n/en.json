@@ -337,7 +337,9 @@
       "no_matches": "No cases match your search.",
       "best": "Best",
       "sort_recall": "Longest recall first",
-      "recall_title": "Average recall (smart cube): case shown until the first move"
+      "recall_title": "Average recall (smart cube): case shown until the first move",
+      "confusions_title": "Most frequent confusions",
+      "confusion_row": "{executed} instead of {asked}"
     },
     "legal": {
       "privacy": "Privacy",
@@ -424,6 +426,15 @@
         "title": "Source code",
         "body": "The complete source code of this application is publicly available:"
       }
+    },
+    "mistake": {
+      "inverse": "Inverse executed ({actual} instead of {expected})",
+      "inverse_plain": "Inverse executed",
+      "other_case": "That was the alg for {actual}, not {expected}",
+      "almost": "Almost solved: still missing {moves}",
+      "diverged": "Correct up to move {n}, then {actual} instead of {expected}",
+      "diverged_stopped": "Correct up to move {n}, next would be {expected}",
+      "unknown": "Not recognised"
     },
     "cube_log": {
       "recording": "Cube log: {n} events",

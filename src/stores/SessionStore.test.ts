@@ -38,6 +38,7 @@ const bt = vi.hoisted(() => ({
   lastSolveMoves: null,
   consumeSolveMoves: () => null,
   consumeSolveTiming: (() => null) as () => unknown,
+  consumeMistake: () => null,
 }))
 vi.mock('@/stores/BluetoothCubeStore', () => ({
   useBluetoothCubeStore: () => bt,

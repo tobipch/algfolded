@@ -292,10 +292,13 @@ export const useFlowStore = defineStore('flow', () => {
         attempt = noteFirstMove(attempt, now)
     }
 
-    /** The cube stopped in a state the case cannot reach: a wrong execution. */
-    const noteWrong = () => {
+    /**
+     * The cube stopped in a state the case cannot reach: a wrong execution.
+     * `mistake` is what it was diagnosed as, so the bucket knows the type.
+     */
+    const noteWrong = (mistake = null) => {
         if (!attempt) return
-        attempt = flagWrong(attempt)
+        attempt = flagWrong(attempt, mistake)
         wrongIndex.value = caseIndex.value
         wrongFlash.value++
     }

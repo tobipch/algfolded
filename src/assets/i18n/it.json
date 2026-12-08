@@ -337,7 +337,9 @@
       "no_matches": "Nessun caso corrisponde alla ricerca.",
       "best": "Migliore",
       "sort_recall": "Richiamo più lungo prima",
-      "recall_title": "Tempo medio di richiamo (smart cube): dal caso mostrato alla prima mossa"
+      "recall_title": "Tempo medio di richiamo (smart cube): dal caso mostrato alla prima mossa",
+      "confusions_title": "Confusioni più frequenti",
+      "confusion_row": "{executed} invece di {asked}"
     },
     "legal": {
       "privacy": "Privacy",
@@ -424,6 +426,15 @@
         "title": "Codice sorgente",
         "body": "Il codice sorgente completo di questa applicazione è pubblicamente consultabile:"
       }
+    },
+    "mistake": {
+      "inverse": "Eseguito l'inverso ({actual} invece di {expected})",
+      "inverse_plain": "Eseguito l'inverso",
+      "other_case": "Era l'algoritmo per {actual}, non {expected}",
+      "almost": "Quasi risolto: manca ancora {moves}",
+      "diverged": "Corretto fino alla mossa {n}, poi {actual} invece di {expected}",
+      "diverged_stopped": "Corretto fino alla mossa {n}, poi verrebbe {expected}",
+      "unknown": "Non riconosciuto"
     },
     "cube_log": {
       "recording": "Log del cubo: {n} eventi",

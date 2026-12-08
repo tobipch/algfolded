@@ -3,6 +3,7 @@ import {ref, shallowRef} from 'vue'
 import {invertMove, moveFace, moveAmount, amountToMove, buildMoveRemap} from '@/helpers/scramble_utils'
 import {useDisplayStore} from '@/stores/DisplayStore'
 import {useSettingsStore} from '@/stores/SettingsStore'
+import {useMistakeStore} from '@/stores/MistakeStore'
 import {createSpinDetector} from '@/helpers/spin_gesture'
 import {piecesOff as countPiecesOff} from '@/helpers/cancellation'
 import {createCubeLog} from '@/helpers/cube_log'
@@ -145,6 +146,16 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // With `lastSolveCombined`: the scramble of the next case it finished.
     const lastSolveNext = ref(null)
     const lastSolveStart = shallowRef(null)
+
+    // What went wrong, once the far check fired: a Diagnosis from
+    // helpers/mistake_diagnosis, or null. Cleared by every move.
+    /** @type {import('vue').Ref<import('@/helpers/mistake_diagnosis').Diagnosis | null>} */
+    const diagnosis = ref(null)
+    // The case being tracked (passed to startTracking), and the mistake made on
+    // it so far. The mistake outlives re-arming the same case (D4/U4, undo) and
+    // is handed out once, when the case is booked.
+    let trackedCaseId = null
+    let caseMistake = null
 
     // Internal (not exposed)
     let solveMoves = []           // moves made since the solving phase began
@@ -330,6 +341,10 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             if (phase.value === 'solving' && cubePattern && solvedPattern
                 && !cubePattern.isIdentical(solvedPattern)
                 && piecesOff(cubePattern) >= FAR_PIECES_THRESHOLD) {
+                const d = useMistakeStore().diagnose(trackedCaseId, startPattern(), cubePattern, solveMoves)
+                diagnosis.value = d
+                // A named cause is worth more than a later "not recognised".
+                if (d && (!caseMistake || d.type !== 'unknown')) caseMistake = {caseId: trackedCaseId, diagnosis: d}
                 tooFarFromSolved.value = true
                 logEvent('too_far', {off: piecesOff(cubePattern)})
             }
@@ -752,6 +767,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         correctionMoves.value = []
         pendingFaceTurn.value = null
         tooFarFromSolved.value = false
+        diagnosis.value = null
         resetGesture.clear()
         hintGesture.clear()
         solveMoves = []
@@ -777,10 +793,13 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     }
 
     // `nextScrambleString`: the case that comes after this one, when the
-    // caller knows it, so a cancellation into it can be recognised.
-    /** @param {string} scrambleString @param {string | null} [nextScrambleString] */
-    const startTracking = async (scrambleString, nextScrambleString = null) => {
+    // caller knows it, so a cancellation into it can be recognised. `caseId`:
+    // the case being armed, so a wrong execution can be named and booked.
+    /** @param {string} scrambleString @param {string | null} [nextScrambleString] @param {string | null} [caseId] */
+    const startTracking = async (scrambleString, nextScrambleString = null, caseId = null) => {
         if (!scrambleString) return
+        if (caseId !== trackedCaseId) caseMistake = null
+        trackedCaseId = caseId
         scrambleMoves.value = scrambleString.split(' ').filter(m => m.length > 0)
         nextScramble = nextScrambleString || null
         // Track physical cube state; solved detection triggers when the cube
@@ -810,6 +829,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         pendingFaceTurn.value = null
         paused.value = false
         tooFarFromSolved.value = false
+        diagnosis.value = null
+        trackedCaseId = null
+        caseMistake = null
         resetGesture.clear()
         hintGesture.clear()
         solveMoves = []
@@ -961,7 +983,15 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // Refresh the "too far from solved" hint: any move clears it and re-arms
         // the idle check (which only fires while still solving and unsolved).
         tooFarFromSolved.value = false
+        diagnosis.value = null
         scheduleFarCheck()
+    }
+
+    // The mistake made on `caseId` since it was armed, handed out once.
+    const consumeMistake = (caseId) => {
+        const m = caseMistake
+        caseMistake = null
+        return m && m.caseId === caseId ? m.diagnosis : null
     }
 
     // Every turn the app acts on. With the cube log on, it also records what the
@@ -1141,6 +1171,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         connected, connecting, deviceName, battery,
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
         tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, lastSolveTiming, consumeSolveTiming, warmupLibraries,
+        diagnosis, consumeMistake,
         cubeLogOn, cubeLogSize, cubeLogMismatches, startCubeLog, stopCubeLog, downloadCubeLog, cubeLogDump,
         lastSolveTimes, lastSolveCombined, lastSolveNext, lastSolveStart,
         forceLetterPair,
