@@ -9,6 +9,21 @@ import {piecesOff as countPiecesOff} from '@/helpers/cancellation'
 import {createCubeLog} from '@/helpers/cube_log'
 import {takenBackTurn} from '@/helpers/taken_back_turn'
 import {readJson, writeJson} from '@/helpers/namespaced_storage'
+import {
+    chooserOptions, looksLikeOptionsRejection, macFor, withMac, normalizeMac,
+    parseLastCube, findLastDevice,
+} from '@/helpers/cube_devices'
+import {i18n} from '@/locale'
+
+// Remembered cubes: the MAC address of every cube by its name (all brands),
+// the last connected cube, and whether the chooser lists every device.
+const MAC_BOOK_KEY = 'algfolded_cube_macs'
+const LAST_CUBE_KEY = 'algfolded_last_cube'
+const SHOW_ALL_KEY = 'algfolded_bt_show_all'
+// navigator.userAgentData exists only in Chromium browsers, the ones whose
+// chooser handles the libraries' name filters. Elsewhere (Bluefy on iOS) the
+// chooser keeps listing every device, as before.
+const isChromium = () => typeof navigator !== 'undefined' && !!navigator.userAgentData
 
 // The diagnostic cube log (cube_log.ts) is off for everyone. "cubelog"
 // anywhere in the address switches it on, and it stays on (across reloads and
@@ -179,6 +194,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // their BluetoothDevice once they are fully connected, so this is the only
     // handle we have on a connection that died half-way through setup.
     let lastRequestedDevice = null
+    // A device from getDevices() that the next requestDevice hands out instead
+    // of opening the chooser ("connect last cube").
+    let pendingDevice = null
     let subscriptions = []        // active event subscriptions ({ unsubscribe() })
     let cubePattern = null
     let solvedPattern = null
@@ -442,21 +460,30 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // GAN cubes derive their encryption key from the device MAC address. The
     // library auto-detects it from the BLE advertisement when possible; if that
     // fails it calls this provider as a last resort, where we ask the user.
+    // A MAC remembered for this cube is used before asking; a typed one is
+    // remembered. The book is shared by all brands and keyed by cube name.
     const ganMacProvider = async (device, isFallbackCall) => {
         if (!isFallbackCall) return null // let the library try auto-detection first
-        const mac = window.prompt(
-            'Enter your GAN cube MAC address (e.g. AB:CD:EF:12:34:56).\n' +
-            'You can find it in the GAN / Cube Station app.'
-        )
-        const trimmed = (mac || '').trim()
-        return /^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$/.test(trimmed) ? trimmed : null
+        return savedOrAskedMac(device)
+    }
+    const savedOrAskedMac = (device) => {
+        const saved = macFor(readJson(MAC_BOOK_KEY, {}), device?.name)
+        if (saved) return saved
+        const typed = normalizeMac(window.prompt(i18n.global.t('nav.bluetooth_mac_prompt')))
+        if (typed) rememberMac(device?.name, typed)
+        return typed
+    }
+    const rememberMac = (name, mac) => {
+        if (!name || !normalizeMac(mac)) return
+        writeJson(MAC_BOOK_KEY, withMac(readJson(MAC_BOOK_KEY, {}), name, mac))
     }
 
     // Connect a MoYu / QiYi cube via btcube-web.
     const connectMoyu = async (display, attempt) => {
         const {connectSmartCube} = await import('btcube-web')
         patchRequestDevice()
-        const c = await connectSmartCube()
+        // Called only when the library cannot derive the MAC from the name.
+        const c = await connectSmartCube(async (device) => savedOrAskedMac(device))
         if (!adoptAttempt(attempt)) { closeAbandoned(c); return }
         cube = c
         cubeDisconnect = () => { try { c.commands.disconnect() } catch (_) {} }
@@ -488,21 +515,19 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         gattDevice = c.device || null
         gattDevice?.addEventListener('gattserverdisconnected', onGattDisconnect)
         startLivenessMonitor()
+        rememberLastCube(gattDevice, 'moyu')
         display.showToast('Connected to ' + deviceName.value, 'success')
     }
 
-    // Web Bluetooth on non-Chromium browsers (notably Bluefy on iOS) is
-    // fussy about requestDevice options in ways the cube libraries trip over:
-    //   - the GAN library passes `optionalManufacturerData`, a Chromium-only
-    //     member -> "Request payload could not be parsed";
-    //   - the QiYi library lists a numeric 16-bit service UUID (0xFFF0),
-    //     which iOS rejects -> immediate "Unknown error", no chooser;
-    //   - name-prefix filters often reveal no device in the iOS chooser.
-    // So on those browsers we rewrite the request to show every BLE device
-    // (`acceptAllDevices`) with all services reachable via `optionalServices`
-    // (numeric UUIDs normalized to canonical 128-bit strings). The user picks
-    // the cube manually; the libraries then match it by name as before.
-    // Chromium keeps the original filtered request untouched.
+    // Which devices the browser's chooser lists: only smart cubes (the
+    // libraries' own name filters) unless the user ticked "show all devices",
+    // or on browsers that need every device listed (cube_devices.ts).
+    const storedShowAll = readJson(SHOW_ALL_KEY, null)
+    const showAllDevices = ref(typeof storedShowAll === 'boolean' ? storedShowAll : !isChromium())
+    const setShowAllDevices = (on) => {
+        showAllDevices.value = !!on
+        writeJson(SHOW_ALL_KEY, showAllDevices.value)
+    }
 
     // Warm the (large) cube-library chunks ahead of time. Called when the user
     // opens the connect menu, so that when they pick a brand the module is
@@ -517,38 +542,25 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         import('gan-web-bluetooth').catch(() => { libsWarmed = false })
     }
 
-    // BLE 16/32-bit numeric UUID -> canonical 128-bit string form.
-    const canonicalUuid = (u) =>
-        typeof u === 'number'
-            ? '0000' + (u >>> 0).toString(16).padStart(4, '0') + '-0000-1000-8000-00805f9b34fb'
-            : u
-
-    // Every service UUID mentioned anywhere in a requestDevice options object.
-    const collectServices = (options) => {
-        const out = new Set()
-        for (const f of options.filters || []) {
-            for (const s of f.services || []) out.add(canonicalUuid(s))
-        }
-        for (const s of options.optionalServices || []) out.add(canonicalUuid(s))
-        return [...out]
-    }
-
-    // Show every nearby BLE device with all needed services reachable (numeric
-    // UUIDs normalized to strings, Chromium-only members dropped). The user
-    // picks the cube; the library then matches it by name.
-    const permissiveOptions = (options) => ({
-        acceptAllDevices: true,
-        optionalServices: collectServices(options),
-    })
-
-    // The cube libraries request the device with narrow name-prefix filters
-    // (and, for QiYi, a numeric service UUID). Those miss many cubes and are
-    // slow/unreliable across browsers — the chooser can scan for ages and then
-    // fail with "No smart cube found". So always turn the request into an
-    // acceptAllDevices one: a single, prompt, cancellable chooser that lists
-    // the cube regardless of its advertised name.
     const wrapRequestDevice = (original) => async (options) => {
-        const device = await original(options ? permissiveOptions(options) : options)
+        let device
+        if (pendingDevice) {
+            device = pendingDevice
+            pendingDevice = null
+            await waitForAdvertisement(device)
+        } else if (!options) {
+            device = await original(options)
+        } else {
+            const chromium = isChromium()
+            const request = chooserOptions(options, {showAll: showAllDevices.value, chromium})
+            try {
+                device = await original(request)
+            } catch (e) {
+                // a browser that refuses the filtered request gets every device
+                if (request.acceptAllDevices || !looksLikeOptionsRejection(e)) throw e
+                device = await original(chooserOptions(options, {showAll: true, chromium}))
+            }
+        }
         // Remember what the chooser handed out: the connect flow can die at any
         // point after gatt.connect() succeeded, and only this reference lets us
         // close the link again (see closeGatt).
@@ -556,6 +568,51 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         // The chooser is done; from here on the cube has to answer promptly.
         armDeadline(HANDSHAKE_TIMEOUT_MS)
         return device
+    }
+
+    // --- The last cube ---------------------------------------------------------
+    // Browsers that keep Web Bluetooth permissions (getDevices) can reconnect
+    // to a cube without the chooser. `lastCube` is set only when the browser
+    // still offers the remembered device; everywhere else it stays null and the
+    // menu looks as before.
+    const lastCube = ref(null)
+    let lastCubeDevice = null
+    const refreshLastCube = async () => {
+        lastCube.value = null
+        lastCubeDevice = null
+        const last = parseLastCube(readJson(LAST_CUBE_KEY, null))
+        if (!last || typeof navigator === 'undefined' || !navigator.bluetooth?.getDevices) return
+        try {
+            const device = findLastDevice(await navigator.bluetooth.getDevices(), last)
+            if (!device) return
+            lastCubeDevice = device
+            lastCube.value = {name: device.name || last.name, brand: last.brand}
+        } catch (_) { /* no permission store: behave as before */ }
+    }
+    const rememberLastCube = (device, brand) => {
+        if (!device?.id) return
+        writeJson(LAST_CUBE_KEY, {id: device.id, name: device.name || '', brand})
+    }
+    // A remembered device has to be seen advertising before a GATT connect is
+    // likely to work. Without watchAdvertisements just try the connect.
+    const ADVERTISEMENT_WAIT_MS = 8000
+    const waitForAdvertisement = (device) => new Promise((resolve) => {
+        if (typeof device?.watchAdvertisements !== 'function') { resolve(); return }
+        const abort = new AbortController()
+        const done = () => {
+            clearTimeout(timer)
+            try { device.removeEventListener('advertisementreceived', done) } catch (_) {}
+            abort.abort()
+            resolve()
+        }
+        const timer = setTimeout(done, ADVERTISEMENT_WAIT_MS)
+        device.addEventListener('advertisementreceived', done)
+        device.watchAdvertisements({signal: abort.signal}).catch(done)
+    })
+    const connectLast = () => {
+        if (!lastCube.value || !lastCubeDevice || connecting.value || connected.value) return
+        pendingDevice = lastCubeDevice
+        return connect(lastCube.value.brand)
     }
 
     // Install the wrapper once. Some browsers expose navigator.bluetooth as
@@ -612,6 +669,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             }
         }))
         startLivenessMonitor()
+        rememberMac(gattDevice?.name || conn.deviceName, conn.deviceMAC)
+        rememberLastCube(gattDevice, 'gan')
         // Ask the cube to report its hardware info and battery level.
         try { await conn.sendCubeCommand({type: 'REQUEST_HARDWARE'}) } catch (_) {}
         try { await conn.sendCubeCommand({type: 'REQUEST_BATTERY'}) } catch (_) {}
@@ -685,7 +744,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             if (currentAttempt === attempt) currentAttempt = 0
             cleanupConnection()
             if (e?.name === 'NotFoundError') {
-                display.showToast('No smart cube found. Make sure your cube is on and nearby.', 'danger')
+                display.showToast(showAllDevices.value
+                    ? 'No smart cube found. Make sure your cube is on and nearby.'
+                    : i18n.global.t('nav.bluetooth_not_found_filtered'), 'danger')
             } else if (e?.name === 'TimeoutError') {
                 display.showToast('The cube did not respond. Turn it off and on again, then retry.', 'danger')
             } else {
@@ -695,6 +756,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 display.showToast('Failed to connect: ' + detail, 'danger')
             }
         } finally {
+            pendingDevice = null
             clearDeadline()
             connecting.value = false
         }
@@ -1176,6 +1238,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         lastSolveTimes, lastSolveCombined, lastSolveNext, lastSolveStart,
         forceLetterPair,
         connect, disconnect, startTracking, resetTracking,
+        showAllDevices, setShowAllDevices, lastCube, refreshLastCube, connectLast,
         pauseTracking, resumeTracking, resetToSolved, _getInternals
     }
 })

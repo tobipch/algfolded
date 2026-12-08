@@ -67,6 +67,17 @@ describe('stores survive corrupt localStorage', () => {
     expect(useBluetoothCubeStore().cubeLogOn).toBe(false)
   })
 
+  it('BluetoothCubeStore survives corrupt remembered cubes', async () => {
+    localStorage.setItem('algfolded_bt_show_all', '"ja"')
+    localStorage.setItem('algfolded_last_cube', '{kaputt')
+    localStorage.setItem('algfolded_cube_macs', '[1,2')
+    const { useBluetoothCubeStore } = await import('@/stores/BluetoothCubeStore')
+    const bt = useBluetoothCubeStore()
+    expect(typeof bt.showAllDevices).toBe('boolean')
+    await bt.refreshLastCube()
+    expect(bt.lastCube).toBe(null)
+  })
+
   it('LetterSchemeStore falls back to the default scheme', async () => {
     localStorage.setItem('ltctLetterScheme', '{kaputt')
     localStorage.setItem('ltctEdgeLetterScheme', 'auch kaputt')
