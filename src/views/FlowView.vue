@@ -12,6 +12,7 @@ import {useSelectedStore} from "@/stores/SelectedStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore";
 import {useDisplayStore} from "@/stores/DisplayStore";
+import {countStm} from "@/helpers/solve_timing";
 import {useMistakeStore} from "@/stores/MistakeStore";
 import {mistakeSentence} from "@/helpers/mistake_text";
 
@@ -121,8 +122,8 @@ const finishCase = () => {
   wrongFeedback.value = false
   if (bt.lastSolveCombined) { finishTwo(); return }
   // Read the move count before recording: recording consumes the moves for
-  // algorithm detection.
-  const moves = (bt.lastSolveMoves || []).length
+  // algorithm detection. Counted in STM, like every turn count in the app.
+  const moves = countStm(bt.lastSolveMoves || [])
   flow.completeCurrent(moves)
 }
 
@@ -135,15 +136,21 @@ const finishTwo = () => {
   const split = key ? session.splitLastSolve(key) : null
   if (!split) return
   const {endA, firstMoveB} = split
+  const all = bt.lastSolveMoves || []
+  const movesA = split.movesA ?? all.slice(0, split.k)
+  const movesB = split.movesB ?? all.slice(split.k)
 
   bookingTwo = true
   try {
-    // Each recording consumes the moves it is handed for algorithm detection.
+    // Each recording consumes the moves (and their timing) it is handed for
+    // algorithm detection.
     bt.lastSolveMoves = split.movesA
-    flow.completeCurrent(split.k, endA)
+    bt.lastSolveTiming = split.timingA
+    flow.completeCurrent(countStm(movesA), endA)
     if (flow.active && !flow.finished) {
       bt.lastSolveMoves = split.movesB
-      flow.completeCurrent(split.total - split.k, now, firstMoveB)
+      bt.lastSolveTiming = split.timingB
+      flow.completeCurrent(countStm(movesB), now, firstMoveB)
     }
   } finally {
     bookingTwo = false

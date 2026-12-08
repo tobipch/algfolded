@@ -32,8 +32,16 @@ vi.mock('@/stores/SolveSyncStore', () => ({
     remove: (id: string) => { removedFromQueue.push(id) },
   }),
 }))
+// Disconnected by default; the timing tests connect it and hand over a solve.
+const bt = vi.hoisted(() => ({
+  connected: false,
+  lastSolveMoves: null,
+  consumeSolveMoves: () => null,
+  consumeSolveTiming: (() => null) as () => unknown,
+  consumeMistake: () => null,
+}))
 vi.mock('@/stores/BluetoothCubeStore', () => ({
-  useBluetoothCubeStore: () => ({ connected: false, lastSolveMoves: null }),
+  useBluetoothCubeStore: () => bt,
 }))
 vi.mock('@/stores/DisplayStore', () => ({
   useDisplayStore: () => ({ showToast: vi.fn() }),
@@ -53,6 +61,8 @@ beforeEach(() => {
   vi.resetModules()
   localStorage.clear()
   enqueued.length = 0
+  bt.connected = false
+  bt.consumeSolveTiming = () => null
   removedFromQueue.length = 0
   setActivePinia(createPinia())
 })
@@ -286,5 +296,47 @@ describe('recap', () => {
     s.startTimer(); s.stopTimer()
     s.setSelectedKeys(['c1', 'c2']) // a different selection is a different recap
     expect(s.store.recapDone).toBe(false)
+  })
+})
+
+describe('recall and execution (smart cube)', () => {
+  const timedSolve = {
+    armedAt: 1000,
+    moves: [{move: 'R', t: 1800}, {move: 'U', t: 2000}, {move: "R'", t: 2600}, {move: "U'", t: 2800}],
+    solvedAt: 2800,
+  }
+
+  it('stores the split locally and passes it to the sync queue', async () => {
+    const s = await load()
+    s.setSelectedKeys(['c1'])
+    bt.connected = true
+    bt.consumeSolveTiming = () => timedSolve
+    const res = s.recordSolve({key: 'c1', ms: 1000})
+    const stat = s.store.stats[0] as Stat & Record<string, unknown>
+    expect(stat.ms).toBe(1000) // the timer's time is untouched
+    expect(stat).toMatchObject({recallMs: 800, execMs: 1000, moves: 4, tps: 4, maxPauseMs: 600, maxPauseAfterMove: 2})
+    expect(enqueued[0]).toMatchObject({recallMs: 800, execMs: 1000, moves: 4, maxPauseMs: 600, source: 'smartcube'})
+    expect(res?.timing.recallMs).toBe(800)
+  })
+
+  it('leaves a recall over 20 s out but keeps the execution', async () => {
+    const s = await load()
+    s.setSelectedKeys(['c1'])
+    bt.connected = true
+    bt.consumeSolveTiming = () => ({...timedSolve, armedAt: 1800 - 25000})
+    s.recordSolve({key: 'c1', ms: 1000})
+    const stat = s.store.stats[0] as Stat & Record<string, unknown>
+    expect('recallMs' in stat).toBe(false)
+    expect(stat.execMs).toBe(1000)
+    expect('recallMs' in enqueued[0]).toBe(false)
+  })
+
+  it('adds nothing to a timer solve', async () => {
+    const s = await load()
+    s.setSelectedKeys(['c1'])
+    s.startTimer(); s.stopTimer()
+    expect(Object.keys(s.store.stats[0]).sort()).toEqual(['clientId', 'i', 'key', 'ms', 'scramble'])
+    expect(enqueued[0]).not.toHaveProperty('execMs')
+    expect((enqueued[0] as unknown as {source: string}).source).toBe('timer')
   })
 })

@@ -48,6 +48,8 @@ export interface CaseRecord {
     recoveryMs: number
     moves: number
     wrong: boolean
+    /** smart-cube recall (armed to first move), null when not measured */
+    recallMs?: number | null
     /** diagnosed type of the wrong execution, if one was named */
     mistake?: string
 }

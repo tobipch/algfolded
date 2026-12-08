@@ -160,6 +160,18 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // Internal (not exposed)
     let solveMoves = []           // moves made since the solving phase began
     let solveMoveTimes = []       // arrival time of each of solveMoves
+
+    // Recall / execution timing (see solve_timing.ts). Parallel to solveMoves:
+    // for each turn when it arrived (`t`, performance.now()) and when the cube
+    // says it happened (`c`, the cube's own clock, null when not reported).
+    // `armedAt` is when the case was put in front of the user with the cube
+    // ready. Handed out once per finished solve by consumeSolveTiming; callers
+    // that split a solve between two cases assign it, like lastSolveMoves.
+    const clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+    let solveMoveClock = []
+    let armedAt = null
+    /** @type {import('vue').ShallowRef<import('@/helpers/solve_timing').RawSolveTiming | null>} */
+    const lastSolveTiming = shallowRef(null)
     let cube = null               // underlying brand-specific connection object
     let cubeDisconnect = null     // brand-specific disconnect fn
     let gattDevice = null         // BluetoothDevice for gattserverdisconnected listener
@@ -254,11 +266,17 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (letterPairArming()) carry = {at: performance.now(), moves: []}
         lastSolveMoves.value = solveMoves.slice()
         lastSolveTimes.value = solveMoveTimes.slice()
+        lastSolveTiming.value = {
+            armedAt,
+            moves: solveMoves.map((move, i) => ({move, ...solveMoveClock[i]})),
+            solvedAt: solveMoveClock.length ? solveMoveClock[solveMoveClock.length - 1].t : clock(),
+        }
         lastSolveCombined.value = combined
         lastSolveNext.value = combined ? nextScramble : null
         lastSolveStart.value = startPattern()
         solveMoves = []
         solveMoveTimes = []
+        solveMoveClock = []
         doubted = []
         phase.value = 'idle'
     }
@@ -272,6 +290,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (hit) {
             solveMoves.splice(hit.at, 0, hit.turn)
             solveMoveTimes.splice(hit.at, 0, solveMoveTimes[hit.at - 1] ?? Date.now())
+            solveMoveClock.splice(hit.at, 0, solveMoveClock[hit.at - 1] ?? {t: clock(), c: null})
             logEvent('doubt_solved', {turn: hit.turn})
             finishSolve()
             return true
@@ -285,6 +304,14 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         const moves = lastSolveMoves.value
         lastSolveMoves.value = null
         return moves
+    }
+
+    // Same, for the timing of the last finished solve:
+    // {armedAt, moves: [{move, t, c}], solvedAt} or null.
+    const consumeSolveTiming = () => {
+        const timing = lastSolveTiming.value
+        lastSolveTiming.value = null
+        return timing
     }
 
     // --- Reset gesture + "too far from solved" detection (letter-pair mode) ---
@@ -745,6 +772,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         hintGesture.clear()
         solveMoves = []
         solveMoveTimes = []
+        solveMoveClock = []
+        armedAt = null
         doubted = []
         clearIdleTimer()
         computeExpectedPatterns(kpuzzle)
@@ -755,6 +784,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             cubePattern = expectedPatterns[expectedPatterns.length - 1]
             position.value = scrambleMoves.value.length
             phase.value = 'awaiting_solve'
+            armedAt = clock()
         } else {
             cubePattern = solvedPattern
             position.value = 0
@@ -786,7 +816,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         })
         if (pending && phase.value === 'awaiting_solve'
             && performance.now() - pending.at <= CARRY_MS) {
-            for (const t of pending.moves) onMove(t.move, t.cubeTime)
+            for (const t of pending.moves) onMove(t.move, t.cubeTime, t.at)
         }
     }
 
@@ -806,6 +836,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         hintGesture.clear()
         solveMoves = []
         solveMoveTimes = []
+        solveMoveClock = []
+        armedAt = null
+        lastSolveTiming.value = null
         clearIdleTimer()
         cubePattern = null
         solvedPattern = null
@@ -841,11 +874,15 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
 
     // `cubeTime`: when the cube says the turn happened, in ms on its own clock,
     // or null/undefined when it does not report one (see spin_gesture.ts).
-    /** @param {string} rawMove @param {number | null} [cubeTime] */
-    const applyTurn = (rawMove, cubeTime = null) => {
+    // `arrivedAt`: when the turn reached the browser (performance.now());
+    // given for turns replayed from the carry, which arrived earlier.
+    /** @param {string} rawMove @param {number | null} [cubeTime] @param {number | null} [arrivedAt] */
+    const applyTurn = (rawMove, cubeTime = null, arrivedAt = null) => {
         if (paused.value) return 'paused'
+        const at = arrivedAt ?? clock()
+        const stamp = {t: at, c: cubeTime ?? null}
         if (carry && phase.value === 'idle' && performance.now() - carry.at <= CARRY_MS) {
-            carry.moves.push({move: rawMove, cubeTime})
+            carry.moves.push({move: rawMove, cubeTime, at})
         }
 
         // Remap move based on cube orientation setting
@@ -883,6 +920,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 while (solveMoves.length && moveFace(solveMoves[solveMoves.length - 1]) === 'L') {
                     solveMoves.pop()
                     solveMoveTimes.pop()
+                    solveMoveClock.pop()
                 }
             }
             hintSignal.value++
@@ -906,10 +944,12 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
             phase.value = 'solving'
             solveMoves = [move]
             solveMoveTimes = [Date.now()]
+            solveMoveClock = [stamp]
             checkSolved()
         } else if (phase.value === 'solving') {
             solveMoves.push(move)
             solveMoveTimes.push(Date.now())
+            solveMoveClock.push(stamp)
             if (checkSolved()) {
                 // done (alone or together with the next case)
             } else if (startPattern() && cubePattern && cubePattern.isIdentical(startPattern())) {
@@ -919,6 +959,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
                 // timer.
                 solveMoves = []
                 solveMoveTimes = []
+                solveMoveClock = []
+                armedAt = at
                 doubted = []
                 phase.value = 'awaiting_solve'
             }
@@ -934,6 +976,8 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         if (wasScrambling && phase.value === 'solving') {
             resetGesture.clear()
             hintGesture.clear()
+            // Normal mode: the case is armed once the scramble is on the cube.
+            armedAt = at
         }
 
         // Refresh the "too far from solved" hint: any move clears it and re-arms
@@ -953,11 +997,11 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     // Every turn the app acts on. With the cube log on, it also records what the
     // turn did: the phase before and after, and how far the case's virtual
     // cube (and the combined one, across a cancellation) is from solved.
-    /** @param {string} rawMove @param {number | null} [cubeTime] */
-    const onMove = (rawMove, cubeTime = null) => {
-        if (!cubeLogOn.value) { applyTurn(rawMove, cubeTime); return }
+    /** @param {string} rawMove @param {number | null} [cubeTime] @param {number | null} [arrivedAt] */
+    const onMove = (rawMove, cubeTime = null, arrivedAt = null) => {
+        if (!cubeLogOn.value) { applyTurn(rawMove, cubeTime, arrivedAt); return }
         const from = phase.value
-        const tag = applyTurn(rawMove, cubeTime)
+        const tag = applyTurn(rawMove, cubeTime, arrivedAt)
         const data = {raw: rawMove, from, to: phase.value}
         if (tag) data.tag = tag
         if (cubePattern && solvedPattern) data.off = countPiecesOff(cubePattern, solvedPattern)
@@ -1126,7 +1170,7 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
     return {
         connected, connecting, deviceName, battery,
         phase, scrambleMoves, position, correctionMoves, pendingFaceTurn, paused,
-        tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, warmupLibraries,
+        tooFarFromSolved, resetSignal, hintSignal, lastSolveMoves, consumeSolveMoves, lastSolveTiming, consumeSolveTiming, warmupLibraries,
         diagnosis, consumeMistake,
         cubeLogOn, cubeLogSize, cubeLogMismatches, startCubeLog, stopCubeLog, downloadCubeLog, cubeLogDump,
         lastSolveTimes, lastSolveCombined, lastSolveNext, lastSolveStart,

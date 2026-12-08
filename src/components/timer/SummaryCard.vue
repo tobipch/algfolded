@@ -53,6 +53,22 @@ const caseAverages = computed(() => {
       .sort((a, b) => b.avg - a.avg)
 })
 
+// Smart cube: the cases that took longest to recall (mean over this
+// session's measured recalls). Empty without a cube, so nothing renders.
+const longestRecall = computed(() => {
+  const map = {}
+  for (const s of sessionStore.stats()) {
+    if (s.recallMs == null) continue
+    if (!map[s.key]) map[s.key] = {total: 0, count: 0}
+    map[s.key].total += s.recallMs
+    map[s.key].count++
+  }
+  return Object.entries(map)
+      .map(([key, {total, count}]) => ({key, avg: total / count}))
+      .sort((a, b) => b.avg - a.avg)
+      .slice(0, 3)
+})
+
 const slowestForDisplay = computed(() => {
   const n = Math.max(1, Math.ceil(caseAverages.value.length * 0.1))
   return caseAverages.value.slice(0, Math.min(n, 10))
@@ -145,6 +161,14 @@ const practiceSlowCases = () => {
           <div v-if="hoverInfo" class="sparkline-tooltip"
                :style="{ left: hoverInfo.x + 'px', top: (hoverInfo.y - 30) + 'px' }">
             {{ hoverInfo.label }} {{ hoverInfo.time }}
+          </div>
+        </div>
+
+        <div v-if="longestRecall.length > 0" class="mt-2">
+          <small class="text-muted fw-bold">{{ $t("summary.longest_recall") }}</small>
+          <div v-for="c in longestRecall" :key="c.key" class="d-flex justify-content-between small">
+            <span>{{ caseLetters(c.key) }} <small class="text-muted" v-if="algsetStore.caseSecondary(c.key)">({{ algsetStore.caseSecondary(c.key) }})</small></span>
+            <span>{{ msToHumanReadable(c.avg, p) }}</span>
           </div>
         </div>
 

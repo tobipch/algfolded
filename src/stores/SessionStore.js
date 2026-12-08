@@ -4,6 +4,7 @@ import {random_element} from "@/helpers/helpers";
 import {makeScramble, displayAlg} from "@/helpers/scramble_utils"
 import {detectAlg, normalizeMoves} from "@/helpers/alg_match"
 import {updateEma, caseWeight, weightedRandomPick, median, MIN_SOLVES_WEIGHTED} from "@/helpers/srs"
+import {computeSolveTiming, splitSolveTiming} from "@/helpers/solve_timing"
 import {useSettingsStore} from "@/stores/SettingsStore"
 import {useAlgsetStore} from "@/stores/AlgsetStore"
 import {useSolveSyncStore} from "@/stores/SolveSyncStore"
@@ -365,6 +366,27 @@ export const useSessionStore = defineStore('session', () => {
         return algUsed
     }
 
+    // Smart cube: recall / execution split of the attempt that just ended, as
+    // the fields stored with the solve. Empty when there was no cube (or
+    // nothing to measure), so a timer solve carries none of them.
+    /** @returns {import('@/helpers/solve_timing').StoredSolveTiming} */
+    const consumeSolveTiming = () => {
+        const bt = useBluetoothCubeStore()
+        const raw = bt.connected && bt.consumeSolveTiming ? bt.consumeSolveTiming() : null
+        const timing = raw ? computeSolveTiming(raw.armedAt, raw.moves, raw.solvedAt) : null
+        if (!timing) return {}
+        /** @type {import('@/helpers/solve_timing').StoredSolveTiming} */
+        const out = {
+            execMs: Math.round(timing.execMs),
+            moves: timing.moves,
+            maxPauseMs: Math.round(timing.maxPauseMs),
+        }
+        if (timing.recallMs != null) out.recallMs = Math.round(timing.recallMs)
+        if (timing.tps != null) out.tps = Math.round(timing.tps * 100) / 100
+        if (timing.maxPauseAfterMove != null) out.maxPauseAfterMove = timing.maxPauseAfterMove
+        return out
+    }
+
     // A wrong execution the cube diagnosed on this case (since it was armed)
     // is booked with it: the type (and the case it was confused with) goes into
     // the local stats entry, a confusion into the per-set tally.
@@ -389,6 +411,7 @@ export const useSessionStore = defineStore('session', () => {
         const clientId = makeClientId()
         const bt = useBluetoothCubeStore()
         const algUsed = detectExecutedAlg(key)
+        const timing = consumeSolveTiming()
         const mistake = bookMistake(key)
 
         store.stats.push({
@@ -397,6 +420,7 @@ export const useSessionStore = defineStore('session', () => {
             "scramble": scramble,
             "ms": ms,
             "clientId": clientId,
+            ...timing,
             ...mistake,
             ...(extra || {})
         })
@@ -412,6 +436,11 @@ export const useSessionStore = defineStore('session', () => {
             algUsed,
             source: bt.connected ? 'smartcube' : 'timer',
             solvedAt: new Date().toISOString(),
+            // optional: only present for smart-cube solves
+            ...(timing.recallMs != null ? {recallMs: timing.recallMs} : {}),
+            ...(timing.execMs != null ? {execMs: timing.execMs} : {}),
+            ...(timing.moves != null ? {moves: timing.moves} : {}),
+            ...(timing.maxPauseMs != null ? {maxPauseMs: timing.maxPauseMs} : {}),
         })
 
         // Clear "Didn't know" flag so it can be re-applied next time
@@ -427,7 +456,7 @@ export const useSessionStore = defineStore('session', () => {
         }
         writeNamespaced(srsKey, algset.activeId, srsData)
         writeNamespaced(srsCounterKey, algset.activeId, srsCounter.value)
-        return {index, clientId, algUsed}
+        return {index, clientId, algUsed, timing}
     }
 
     // `start` / `end` (Date.now() values) default to the timer's start and
@@ -460,6 +489,7 @@ export const useSessionStore = defineStore('session', () => {
         if (store.currentKey == null) return
         const key = store.currentKey
         detectExecutedAlg(key)
+        consumeSolveTiming() // untimed: nothing is stored, but nothing may leak into the next case
         bookMistake(key)
         store.keysCount[key]++
         untimedCount.value++
@@ -490,9 +520,11 @@ export const useSessionStore = defineStore('session', () => {
         const split = bt.lastSolveStart
             ? splitCombined(bt.lastSolveStart, moves, algs)
             : {k: moves.length, movesA: null, movesB: null}
+        const [timingA, timingB] = splitSolveTiming(bt.lastSolveTiming, split.k)
         return {
             k: split.k, total: moves.length, movesA: split.movesA, movesB: split.movesB,
             endA: times[split.k - 1] ?? now, firstMoveB: times[split.k] ?? now,
+            timingA, timingB,
         }
     }
 
@@ -508,10 +540,12 @@ export const useSessionStore = defineStore('session', () => {
         const expected = bt.lastSolveNext
         const split = splitLastSolve(key)
         bt.lastSolveMoves = split.movesA
+        bt.lastSolveTiming = split.timingA
         if (timed) stopTimer({end: split.endA})
         else advanceCase()
-        if (!expected || store.currentScramble !== expected) return
+        if (!expected || store.currentScramble !== expected) { bt.lastSolveTiming = null; return }
         bt.lastSolveMoves = split.movesB
+        bt.lastSolveTiming = split.timingB
         if (timed) stopTimer({start: split.firstMoveB})
         else advanceCase()
     }

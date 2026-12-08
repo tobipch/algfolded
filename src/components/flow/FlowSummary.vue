@@ -7,6 +7,7 @@ import {useSelectedStore} from "@/stores/SelectedStore";
 import {useSettingsStore} from "@/stores/SettingsStore";
 import {msToHumanReadable, msToClock} from "@/helpers/time_formatter";
 import {troubleDelta} from "@/helpers/flow_timing";
+import {meanOf} from "@/helpers/solve_timing";
 import {useI18n} from "vue-i18n";
 
 // Practice is repetition, so the summary answers the two questions a repetition
@@ -36,6 +37,9 @@ const s = computed(() => flow.summary)
 const manual = computed(() => flow.manualSummary)
 const wallMs = computed(() => Math.max(0, flow.endedAt - flow.startedAt))
 const stats = computed(() => flow.runStats)
+// Mean recall of this run, from the cube's own measurement per case (recalls
+// over 20 s count as pauses and are left out). Null without any.
+const meanRecall = computed(() => meanOf(flow.records.map(r => r.recallMs)))
 
 // The Ao5 the user is chasing: the fastest window the series ever had, shown
 // next to the current one so a run can be read against a personal best and not
@@ -329,6 +333,9 @@ const goSelect = () => router.push('select')
         </div>
         <div v-else class="flow-hero-context text-muted">
           {{ $t('flow.runs_none', {cases: flow.caseCount}, flow.caseCount) }}
+        </div>
+        <div v-if="meanRecall != null" class="text-muted mt-1">
+          {{ $t('flow.mean_recall', {time: fmt(meanRecall)}) }}
         </div>
       </div>
 

@@ -9,9 +9,11 @@ import {useMistakeStore} from "@/stores/MistakeStore";
 import {apiFetch} from "@/helpers/api";
 import {matchesWildcard} from "@/helpers/helpers";
 import {msToHumanReadable} from "@/helpers/time_formatter";
+import {useI18n} from "vue-i18n";
 import CaseInfoModal from "@/components/select_view/CaseInfoModal.vue";
 import AlgsetPicker from "@/components/select_view/AlgsetPicker.vue";
 
+const {t} = useI18n()
 const algset = useAlgsetStore()
 const session = useSessionStore()
 const auth = useAuthStore()
@@ -30,7 +32,7 @@ const confusions = computed(() => mistakes.topFive
     })))
 
 const searchText = ref('')
-const sortBy = ref('default') // 'default' | 'count' | 'avg'
+const sortBy = ref('default') // 'default' | 'count' | 'avg' | 'recall'
 const infoKey = ref(null)
 
 // Search help box: shown while hovering the "?" icon, or pinned by clicking it.
@@ -84,6 +86,21 @@ watch(
     {immediate: true}
 )
 
+// Local fallback for the recall time: the mean over this set's stored session
+// solves that the smart cube measured.
+const localRecall = computed(() => {
+  const map = {}
+  for (const s of session.store.stats) {
+    if (s?.recallMs == null) continue
+    if (!map[s.key]) map[s.key] = {total: 0, count: 0}
+    map[s.key].total += s.recallMs
+    map[s.key].count++
+  }
+  const out = {}
+  for (const [key, {total, count}] of Object.entries(map)) out[key] = Math.round(total / count)
+  return out
+})
+
 const caseLevel = computed(() => algset.active.levels[algset.active.levels.length - 1])
 
 const rows = computed(() => algset.cases.map(c => {
@@ -98,6 +115,7 @@ const rows = computed(() => algset.cases.map(c => {
   const count = srv ? srv.count : (local?.n ?? 0)
   const avgMs = srv ? srv.avgMs : (local?.a != null ? Math.round(local.a * 1000) : null)
   const bestMs = srv ? srv.bestMs : null
+  const recallMs = srv ? (srv.avgRecallMs ?? null) : (localRecall.value[c.id] ?? null)
   return {
     id: c.id,
     group: c.path[0],
@@ -107,7 +125,7 @@ const rows = computed(() => algset.cases.map(c => {
     // dash-joined piece notation (e.g. "UF-UB-UR") — only reachable via
     // caseSecondary, the path/id use other separators
     piece: algset.caseSecondary(c.id) ?? '',
-    count, avgMs, bestMs,
+    count, avgMs, bestMs, recallMs,
   }
 }))
 
@@ -142,9 +160,23 @@ const sorted = computed(() => {
     list.sort((a, b) => b.count - a.count)
   } else if (sortBy.value === 'avg') {
     list.sort((a, b) => (b.avgMs ?? -1) - (a.avgMs ?? -1))
+  } else if (sortBy.value === 'recall') {
+    list.sort((a, b) => (b.recallMs ?? -1) - (a.recallMs ?? -1))
   }
   return list
 })
+
+// Recall times exist only for smart-cube solves; without any the option is
+// not offered (and a sort left on it falls back to the default).
+const hasRecall = computed(() => rows.value.some(r => r.recallMs != null))
+watch(hasRecall, (has) => { if (!has && sortBy.value === 'recall') sortBy.value = 'default' })
+
+// While sorted by recall, each cell shows the recall time it is sorted by.
+const cellMs = (r) => sortBy.value === 'recall' ? r.recallMs : r.avgMs
+const cellTitle = (r) => {
+  if (sortBy.value === 'recall') return t('stats.recall_title')
+  return r.bestMs != null ? t('stats.best') + ': ' + fmt(r.bestMs) : ''
+}
 
 const totalReps = computed(() => scopedRows.value.reduce((sum, r) => sum + r.count, 0))
 const trainedCases = computed(() => scopedRows.value.filter(r => r.count > 0).length)
@@ -198,6 +230,7 @@ const fmt = (ms) => ms == null ? '—' : msToHumanReadable(ms, 1, true)
         <option value="default">{{ $t('stats.sort_default') }}</option>
         <option value="count">{{ $t('stats.sort_count') }}</option>
         <option value="avg">{{ $t('stats.sort_avg') }}</option>
+        <option v-if="hasRecall" value="recall">{{ $t('stats.sort_recall') }}</option>
       </select>
     </div>
 
@@ -243,8 +276,8 @@ const fmt = (ms) => ms == null ? '—' : msToHumanReadable(ms, 1, true)
           <span class="badge count-badge" :class="r.count > 0 ? 'text-bg-secondary' : 'text-bg-light'">
             {{ r.count }}×
           </span>
-          <span class="avg-time" :title="r.bestMs != null ? $t('stats.best') + ': ' + fmt(r.bestMs) : ''">
-            {{ fmt(r.avgMs) }}
+          <span class="avg-time" :title="cellTitle(r)">
+            {{ fmt(cellMs(r)) }}
           </span>
         </div>
       </div>

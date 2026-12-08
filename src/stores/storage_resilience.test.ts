@@ -123,6 +123,22 @@ describe('stores survive corrupt localStorage', () => {
     expect(useSessionStore().store.recapDone).toBe(false)
   })
 
+  it('SessionStore loads stats entries stored before the recall/execution split', async () => {
+    // Entries from before smart-cube timing carry no recallMs / execMs / moves
+    // / tps / maxPauseMs. They must load as they are, next to new ones.
+    const old = {i: 0, key: 'k1', scramble: "R U R'", ms: 1234, clientId: 'c-old'}
+    const timed = {i: 1, key: 'k1', scramble: "R U R'", ms: 900, clientId: 'c-new',
+      recallMs: 400, execMs: 900, moves: 8, tps: 8.89, maxPauseMs: 120, maxPauseAfterMove: 3}
+    localStorage.setItem('ltct_store:commCorner', JSON.stringify({
+      keys: ['k1'], mode: 'practice', keysCount: {k1: 2}, currentKey: null,
+      currentScramble: null, upcoming: [], stats: [old, timed],
+    }))
+    const { useSessionStore } = await import('@/stores/SessionStore')
+    const s = useSessionStore()
+    expect(s.store.stats).toEqual([old, timed])
+    expect((s.store.stats[0] as Record<string, unknown>).recallMs).toBeUndefined()
+  })
+
   it('SessionStore keeps a stored mode and repairs a nonsense one', async () => {
     for (const [stored, expected] of [['flow', 'flow'], ['nonsense', 'practice'], [7, 'practice']] as const) {
       vi.resetModules(); localStorage.clear(); freshPinia()

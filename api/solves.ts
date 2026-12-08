@@ -4,6 +4,10 @@ import { getCurrentUser } from "./_lib/auth.js";
 
 const MAX_BATCH = 200;
 const MAX_MS = 60 * 60 * 1000; // one hour; anything above is garbage data
+// Smart-cube timing split. The client drops recalls over 20 s as pauses; the
+// bound here only keeps garbage out.
+const MAX_RECALL_MS = 20 * 1000;
+const MAX_MOVES = 1000;
 
 interface SolveInput {
   clientId: string;
@@ -14,6 +18,17 @@ interface SolveInput {
   algUsed: string | null;
   source: string;
   solvedAt: string | null;
+  recallMs: number | null;
+  execMs: number | null;
+  moves: number | null;
+  maxPauseMs: number | null;
+}
+
+// An optional whole number in [0, max]; anything else is stored as NULL
+// rather than rejecting the whole solve.
+function optInt(v: unknown, max: number): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > max) return null;
+  return Math.round(v);
 }
 
 function sanitize(raw: unknown): SolveInput | null {
@@ -34,6 +49,10 @@ function sanitize(raw: unknown): SolveInput | null {
     algUsed: str(s.algUsed, 255),
     source: s.source === "smartcube" ? "smartcube" : "timer",
     solvedAt: str(s.solvedAt, 32),
+    recallMs: optInt(s.recallMs, MAX_RECALL_MS),
+    execMs: optInt(s.execMs, MAX_MS),
+    moves: optInt(s.moves, MAX_MOVES),
+    maxPauseMs: optInt(s.maxPauseMs, MAX_MS),
   };
 }
 
@@ -55,8 +74,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
         // INSERT IGNORE + unique (user_id, client_id) makes retries idempotent.
         const r = await execute(
           `INSERT IGNORE INTO solves
-             (user_id, client_id, algset, case_key, ms, scramble, alg_used, source, solved_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             (user_id, client_id, algset, case_key, ms, scramble, alg_used, source, solved_at,
+              recall_ms, exec_ms, moves, max_pause_ms)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             user.id,
             s.clientId,
@@ -67,6 +87,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
             s.algUsed,
             s.source,
             isNaN(solvedAt.getTime()) ? new Date() : solvedAt,
+            s.recallMs,
+            s.execMs,
+            s.moves,
+            s.maxPauseMs,
           ]
         );
         saved += r.affectedRows;

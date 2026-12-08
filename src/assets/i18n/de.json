@@ -177,7 +177,8 @@
       "runs_title": "Durchgänge",
       "runs_scope": "Durchgänge über dieselben Fälle, je {cases} Fälle",
       "struggled_wrong": "danebengegangen",
-      "struggled_slow": "deutlich unter deinem Tempo für diesen Fall"
+      "struggled_slow": "deutlich unter deinem Tempo für diesen Fall",
+      "mean_recall": "Mittlere Abrufzeit: {time} s"
     },
     "stats_card": {
       "stats_title": "Verlauf:",
@@ -195,7 +196,8 @@
       "total_time": "Gesamtzeit",
       "mean": "Mittelwert",
       "slowest_cases": "Langsamste Fälle",
-      "practice_slow": "Langsame Fälle üben"
+      "practice_slow": "Langsame Fälle üben",
+      "longest_recall": "Längster Abruf"
     },
     "result_card": {
       "result_no": "Ergebnis Nr. {count}",
@@ -223,7 +225,10 @@
       "copy_alg_title": "Algorithmus kopieren",
       "copy_alg_copied": "Kopiert",
       "repeat_soon": "Bald wiederholen",
-      "repeat_soon_tooltip": "Fall nicht gewusst? Markieren – die intelligente Fallauswahl fragt ihn bald wieder ab. Nochmals klicken macht es rückgängig."
+      "repeat_soon_tooltip": "Fall nicht gewusst? Markieren – die intelligente Fallauswahl fragt ihn bald wieder ab. Nochmals klicken macht es rückgängig.",
+      "recall": "Abruf {time} s",
+      "execution": "Ausführung {time} s",
+      "tps": "{tps} TPS"
     },
     "hotkeys": {
       "hotkeys": "Tastenkürzel",
@@ -331,6 +336,8 @@
       "local_hint": "Zeigt lokal gespeicherte Daten. Melde dich an, um deine Zeiten im Konto und auf allen Geräten zu behalten:",
       "no_matches": "Keine Fälle passen zur Suche.",
       "best": "Beste",
+      "sort_recall": "Längster Abruf zuerst",
+      "recall_title": "Mittlere Abrufzeit (Smart Cube): Fall angezeigt bis zum ersten Zug",
       "confusions_title": "Häufigste Verwechslungen",
       "confusion_row": "{executed} statt {asked}"
     },

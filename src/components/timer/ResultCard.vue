@@ -51,6 +51,19 @@ const starClicked = () => {
   }
 }
 
+// Smart-cube solves carry the recall / execution split. Only the parts that
+// were measured are shown (a recall over 20 s is a pause and has none).
+const fmtSec = (ms) => msToHumanReadable(ms, settings.store.timerPrecision)
+const timingParts = computed(() => {
+  const r = result.value
+  if (!isValid.value || r.execMs == null) return []
+  const parts = []
+  if (r.recallMs != null) parts.push(t('result_card.recall', {time: fmtSec(r.recallMs)}))
+  parts.push(t('result_card.execution', {time: fmtSec(r.execMs)}))
+  if (r.tps != null) parts.push(t('result_card.tps', {tps: r.tps.toFixed(1)}))
+  return parts
+})
+
 const isOpen = ref(true)
 </script>
 
@@ -89,6 +102,9 @@ const isOpen = ref(true)
             </span>
             <RepeatSoonButton :caseKey="result['key']"/>
           </p>
+          <p v-if="timingParts.length > 0" class="card-text my-0 my-sm-1 small text-muted timing-split">
+            {{ timingParts.join(' / ') }}
+          </p>
           <CaseNote :caseKey="result['key']"/>
           <div class="form-check mt-1">
             <label
@@ -123,6 +139,9 @@ const isOpen = ref(true)
 </template>
 
 <style scoped>
+.timing-split {
+  font-variant-numeric: tabular-nums;
+}
 .cube-picture-col {
   flex-shrink: 0;
   min-width: 120px;

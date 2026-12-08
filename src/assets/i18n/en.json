@@ -177,7 +177,8 @@
       "runs_title": "Runs",
       "runs_scope": "runs over the same cases, {cases} cases each",
       "struggled_wrong": "went wrong",
-      "struggled_slow": "well off your own pace for this case"
+      "struggled_slow": "well off your own pace for this case",
+      "mean_recall": "Mean recall: {time} s"
     },
     "stats_card": {
       "stats_title": "History:",
@@ -195,7 +196,8 @@
       "total_time": "Total time",
       "mean": "Mean",
       "slowest_cases": "Slowest cases",
-      "practice_slow": "Practice slow cases"
+      "practice_slow": "Practice slow cases",
+      "longest_recall": "Longest recall"
     },
     "result_card": {
       "result_no": "Result #{count}",
@@ -223,7 +225,10 @@
       "copy_alg_title": "Copy algorithm",
       "copy_alg_copied": "Copied",
       "repeat_soon": "Repeat soon",
-      "repeat_soon_tooltip": "Didn't know this case? Mark it and smart case selection will bring it up again sooner. Click again to undo."
+      "repeat_soon_tooltip": "Didn't know this case? Mark it and smart case selection will bring it up again sooner. Click again to undo.",
+      "recall": "Recall {time} s",
+      "execution": "Execution {time} s",
+      "tps": "{tps} TPS"
     },
     "hotkeys": {
       "hotkeys": "Shortcuts",
@@ -331,6 +336,8 @@
       "local_hint": "Showing locally stored data. Sign in to keep your times in your account and across devices:",
       "no_matches": "No cases match your search.",
       "best": "Best",
+      "sort_recall": "Longest recall first",
+      "recall_title": "Average recall (smart cube): case shown until the first move",
       "confusions_title": "Most frequent confusions",
       "confusion_row": "{executed} instead of {asked}"
     },
