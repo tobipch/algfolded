@@ -58,7 +58,14 @@ const onBluetoothClick = () => {
   showConnectMenu.value = !showConnectMenu.value
   // Warm the cube libraries now so picking a brand fires requestDevice
   // promptly inside the click gesture (no slow/late chooser).
-  if (showConnectMenu.value) bt.warmupLibraries()
+  if (showConnectMenu.value) {
+    bt.warmupLibraries()
+    bt.refreshLastCube()
+  }
+}
+const connectLastCube = () => {
+  showConnectMenu.value = false
+  bt.connectLast()
 }
 const connectBrand = (brand) => {
   showConnectMenu.value = false
@@ -198,9 +205,19 @@ onUnmounted(() => {
               <i v-else class="bi-bluetooth"/>
             </button>
             <div v-if="showConnectMenu && !bt.connected && !bt.connecting" class="bt-connect-menu">
+              <template v-if="bt.lastCube">
+                <div class="bt-connect-menu-title">{{ $t('nav.bluetooth_last_cube') }}</div>
+                <button class="bt-connect-item" @click.stop="connectLastCube">{{ bt.lastCube.name }}</button>
+              </template>
               <div class="bt-connect-menu-title">{{ $t('nav.bluetooth_select_brand') }}</div>
               <button class="bt-connect-item" @click.stop="connectBrand('gan')">GAN</button>
               <button class="bt-connect-item" @click.stop="connectBrand('moyu')">MoYu / QiYi</button>
+              <label class="bt-connect-option" @click.stop>
+                <input type="checkbox" class="form-check-input"
+                       :checked="bt.showAllDevices"
+                       @change="bt.setShowAllDevices($event.target.checked)"/>
+                {{ $t('nav.bluetooth_show_all_devices') }}
+              </label>
             </div>
           </span>
         </div>
@@ -427,6 +444,20 @@ onUnmounted(() => {
   color: var(--bs-body-color);
   font-size: 0.9rem;
   cursor: pointer;
+}
+.bt-connect-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 6px 10px 4px;
+  border-top: 1px solid var(--bs-border-color, rgba(0, 0, 0, 0.15));
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bt-connect-option .form-check-input {
+  margin: 0;
 }
 .bt-connect-item:hover {
   background: var(--bs-primary);
