@@ -5,6 +5,7 @@ import {useSessionStore} from "@/stores/SessionStore";
 import {useAuthStore} from "@/stores/AuthStore";
 import {useSolveSyncStore} from "@/stores/SolveSyncStore";
 import {useLetterSchemeStore} from "@/stores/LetterSchemeStore";
+import {useMistakeStore} from "@/stores/MistakeStore";
 import {apiFetch} from "@/helpers/api";
 import {matchesWildcard} from "@/helpers/helpers";
 import {msToHumanReadable} from "@/helpers/time_formatter";
@@ -16,6 +17,17 @@ const session = useSessionStore()
 const auth = useAuthStore()
 const sync = useSolveSyncStore()
 const ls = useLetterSchemeStore()
+const mistakes = useMistakeStore()
+
+// The five most frequent confusions on this set (executed instead of asked),
+// recorded by the cube. Only cases the set still has are listed.
+const confusions = computed(() => mistakes.topFive
+    .filter(c => algset.byId[c.caseId] && algset.byId[c.confusedWith])
+    .map(c => ({
+      ...c,
+      asked: algset.caseLabel(c.caseId),
+      executed: algset.caseLabel(c.confusedWith),
+    })))
 
 const searchText = ref('')
 const sortBy = ref('default') // 'default' | 'count' | 'avg'
@@ -199,6 +211,18 @@ const fmt = (ms) => ms == null ? '—' : msToHumanReadable(ms, 1, true)
       <i class="bi bi-person-circle me-1"/>
       {{ $t('stats.local_hint') }}
       <a href="#" class="alert-link" @click.prevent="auth.login()">{{ $t('auth.login_with_wca') }}</a>
+    </div>
+
+    <div v-if="algset.loaded && confusions.length > 0" class="confusions mb-3">
+      <div class="fw-bold small mb-1">{{ $t('stats.confusions_title') }}</div>
+      <ul class="list-unstyled small mb-0 d-flex flex-wrap gap-2">
+        <li v-for="c in confusions" :key="c.caseId + '>' + c.confusedWith"
+            class="border rounded-1 px-2 py-1 clickable"
+            @click="infoKey = c.caseId">
+          {{ $t('stats.confusion_row', {executed: c.executed, asked: c.asked}) }}
+          <span class="badge text-bg-secondary ms-1">{{ c.count }}×</span>
+        </li>
+      </ul>
     </div>
 
     <div v-if="!algset.loaded" class="text-muted">{{ $t('select.loading') }}</div>

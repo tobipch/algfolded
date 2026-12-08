@@ -35,6 +35,8 @@ export interface Attempt {
     recoveryMs: number
     /** a wrong execution was observed during this case */
     wrong: boolean
+    /** what the wrong execution was diagnosed as (mistake_diagnosis type), if known */
+    mistake?: string
 }
 
 export interface CaseRecord {
@@ -46,6 +48,8 @@ export interface CaseRecord {
     recoveryMs: number
     moves: number
     wrong: boolean
+    /** diagnosed type of the wrong execution, if one was named */
+    mistake?: string
 }
 
 /** Arm a case. `carriedRecoveryMs` keeps the cost of earlier attempts of it. */
@@ -60,8 +64,16 @@ export const armAttempt = (at: number, carriedRecoveryMs = 0, wrong = false): At
 export const noteFirstMove = (attempt: Attempt, at: number): Attempt =>
     attempt.firstMoveAt === null ? {...attempt, firstMoveAt: at} : attempt
 
-export const flagWrong = (attempt: Attempt): Attempt =>
-    attempt.wrong ? attempt : {...attempt, wrong: true}
+/**
+ * Mark the attempt as a wrong execution. `mistake` is what it was diagnosed
+ * as; a named cause replaces an earlier "unknown", never the other way round.
+ */
+export const flagWrong = (attempt: Attempt, mistake?: string | null): Attempt => {
+    const keep = attempt.mistake && (mistake == null || mistake === 'unknown')
+    const next = keep || !mistake ? attempt.mistake : mistake
+    if (attempt.wrong && next === attempt.mistake) return attempt
+    return next ? {...attempt, wrong: true, mistake: next} : {...attempt, wrong: true}
+}
 
 /**
  * Re-anchor an attempt that was armed before the run had started.
@@ -86,8 +98,10 @@ export const rebaseAttempt = (attempt: Attempt, at: number): Attempt =>
  * start). Everything spent so far becomes recovery and is carried forward, so
  * it lands in the session total without ever reaching the case's own time.
  */
-export const retryAttempt = (attempt: Attempt, at: number): Attempt =>
-    armAttempt(at, attempt.recoveryMs + Math.max(0, at - attempt.armedAt), true)
+export const retryAttempt = (attempt: Attempt, at: number): Attempt => {
+    const next = armAttempt(at, attempt.recoveryMs + Math.max(0, at - attempt.armedAt), true)
+    return attempt.mistake ? {...next, mistake: attempt.mistake} : next
+}
 
 /** Wall-clock time this case has cost so far, retries included. */
 export const attemptElapsedMs = (attempt: Attempt, now: number): number =>
@@ -104,7 +118,7 @@ export const completeAttempt = (
     {key, index, moves = 0}: {key: string, index: number, moves?: number},
 ): CaseRecord => {
     const firstMoveAt = attempt.firstMoveAt ?? at
-    return {
+    const record: CaseRecord = {
         key,
         index,
         pauseMs: Math.max(0, firstMoveAt - attempt.armedAt),
@@ -115,6 +129,8 @@ export const completeAttempt = (
         // would not have started over otherwise.
         wrong: attempt.wrong || attempt.recoveryMs > 0,
     }
+    if (attempt.mistake) record.mistake = attempt.mistake
+    return record
 }
 
 const tpsOf = (moves: number, execMs: number): number | null =>
@@ -370,6 +386,8 @@ export interface TroubleEntry {
     strikes: number
     /** when the tally last moved, epoch ms */
     lastAt: number
+    /** how the case last went wrong (mistake_diagnosis type), if it was named */
+    mistake?: string
 }
 
 export type TroubleMap = Record<string, TroubleEntry>
@@ -405,8 +423,9 @@ export const updateTrouble = (
         const delta = troubleDelta(r, emaByKey[r.key])
         if (delta === 0) continue
         const strikes = Math.max(0, Math.min(TROUBLE_MAX, (next[r.key]?.strikes ?? 0) + delta))
-        if (strikes === 0) delete next[r.key]
-        else next[r.key] = {strikes, lastAt: now}
+        if (strikes === 0) { delete next[r.key]; continue }
+        const mistake = r.mistake ?? next[r.key]?.mistake
+        next[r.key] = mistake ? {strikes, lastAt: now, mistake} : {strikes, lastAt: now}
     }
     return next
 }

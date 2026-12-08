@@ -330,7 +330,9 @@
       "loading": "lädt…",
       "local_hint": "Zeigt lokal gespeicherte Daten. Melde dich an, um deine Zeiten im Konto und auf allen Geräten zu behalten:",
       "no_matches": "Keine Fälle passen zur Suche.",
-      "best": "Beste"
+      "best": "Beste",
+      "confusions_title": "Häufigste Verwechslungen",
+      "confusion_row": "{executed} statt {asked}"
     },
     "legal": {
       "privacy": "Datenschutz",
@@ -417,6 +419,15 @@
         "title": "Quellcode",
         "body": "Der vollständige Quellcode dieser Anwendung ist öffentlich einsehbar:"
       }
+    },
+    "mistake": {
+      "inverse": "Inverse gedreht ({actual} statt {expected})",
+      "inverse_plain": "Inverse gedreht",
+      "other_case": "Das war der Alg für {actual}, nicht {expected}",
+      "almost": "Fast gelöst: es fehlt noch {moves}",
+      "diverged": "Bis Zug {n} richtig, dann {actual} statt {expected}",
+      "diverged_stopped": "Bis Zug {n} richtig, als Nächstes käme {expected}",
+      "unknown": "Nicht erkannt"
     },
     "cube_log": {
       "recording": "Cube-Log: {n} Ereignisse",

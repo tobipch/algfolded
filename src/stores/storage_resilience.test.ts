@@ -135,6 +135,43 @@ describe('stores survive corrupt localStorage', () => {
     }
   })
 
+  it('SessionStore keeps a stats entry stored before mistakes were booked', async () => {
+    // Entries from before the diagnosis carry no mistake / confusedWith.
+    localStorage.setItem('ltct_store:commCorner', JSON.stringify({
+      keys: ['ADM'], mode: 'practice', keysCount: {ADM: 1}, currentKey: null,
+      currentScramble: null, upcoming: [],
+      stats: [{i: 0, key: 'ADM', scramble: 'R U', ms: 1234, clientId: 'x'}],
+    }))
+    const { useSessionStore } = await import('@/stores/SessionStore')
+    const stats = useSessionStore().store.stats as unknown as Record<string, unknown>[]
+    expect(stats).toHaveLength(1)
+    expect(stats[0].ms).toBe(1234)
+    expect(stats[0].mistake).toBeUndefined()
+  })
+
+  it('MistakeStore comes up with an empty confusion tally on corrupt data', async () => {
+    for (const bad of [...CORRUPT, '[1,2]', '{"ADM":{"ADN":"x"}}']) {
+      vi.resetModules(); localStorage.clear(); freshPinia()
+      localStorage.setItem('algfolded_confusions:commCorner', bad)
+      const { useMistakeStore } = await import('@/stores/MistakeStore')
+      const m = useMistakeStore()
+      expect(m.confusions).toEqual({})
+      expect(m.topFive).toEqual([])
+    }
+  })
+
+  it('MistakeStore reads a stored confusion tally', async () => {
+    localStorage.setItem('algfolded_confusions:commCorner', JSON.stringify({ADM: {ADN: 2}}))
+    const { useMistakeStore } = await import('@/stores/MistakeStore')
+    expect(useMistakeStore().topFive).toEqual([{caseId: 'ADM', confusedWith: 'ADN', count: 2}])
+  })
+
+  it('FlowStore keeps bucket entries stored before they carried a mistake type', async () => {
+    localStorage.setItem('algfolded_flow_trouble:commCorner', JSON.stringify({ADM: {strikes: 3, lastAt: 1}}))
+    const { useFlowStore } = await import('@/stores/FlowStore')
+    expect(useFlowStore().bucket).toEqual(['ADM'])
+  })
+
   it('SelectedStore comes up with an empty selection', async () => {
     localStorage.setItem('currentLtctArray:commCorner', 'nope')
     const { useSelectedStore } = await import('@/stores/SelectedStore')

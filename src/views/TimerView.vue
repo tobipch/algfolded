@@ -61,7 +61,7 @@ watch(currentSolveKey, () => { showHint.value = false })
 
 // Arm the cube for a case. The case after it goes along (letter pairs only,
 // see BluetoothCubeStore), so a cancellation into it is recognised.
-const armCube = (scramble) => btStore.startTracking(scramble, sessionStore.nextScramble())
+const armCube = (scramble) => btStore.startTracking(scramble, sessionStore.nextScramble(), sessionStore.store.currentKey)
 
 // Bluetooth cube auto start/stop
 watch(() => btStore.phase, (phase, oldPhase) => {
