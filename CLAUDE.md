@@ -134,14 +134,23 @@ local `store.stats` entry instead.
 - **Keep detection and timing logic pure.** `src/helpers/` holds the modules
   with no store or DOM dependency (`srs.js`, `alg_match.js`, `scramble_utils.js`,
   `flow_timing.ts`, `spin_gesture.ts`, `cancellation.ts`, `cube_log.ts`,
-  `taken_back_turn.ts`, `mistake_diagnosis.ts`), and
+  `taken_back_turn.ts`, `mistake_diagnosis.ts`, `cube_tracker.ts`), and
   they are tested directly.
+- **Tracking lives in `helpers/cube_tracker.ts`**: phases, scramble matching,
+  gestures, the far check (on an injected clock), cancellations and taken-back
+  turns. `BluetoothCubeStore` is the adapter around it (connection, battery,
+  liveness, mapping tracker events onto its refs). Cube logs in
+  `src/test/fixtures/cubelogs/` are replayed through the tracker and compared
+  with a snapshot (`src/test/cubelog_replay.test.ts`); a new log becomes a
+  regression test by dropping it there and running
+  `npx vitest run -u src/test/cubelog_replay.test.ts`.
 - **Four languages.** Every user-visible string needs a key in
   `src/assets/i18n/{en,de,fr,it}.json`. There is no fallback worth shipping.
 - **Existing users see no change until they ask for one.** New behaviour goes
   behind a mode or a setting with a conservative default, and persisted data
   from an older version has to keep loading (see the `recapMode` → `mode`
   migration in `SessionStore.loadStore`).
-- Run `npm run typecheck` and `npm test` before calling a change done. JS files
+- Run `npm run typecheck` and `npm test` before calling a change done. CI
+  (`.github/workflows/ci.yml`) runs typecheck, tests and build on every PR. JS files
   are not type-checked yet (`checkJs: false`); new files should be `.ts` or
   carry JSDoc types where other `.ts` code consumes them.

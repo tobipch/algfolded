@@ -1,0 +1,261 @@
+{
+ "format": "algfolded-cubelog/1",
+ "meta": {
+  "build": "dev",
+  "savedAt": "2026-12-08T12:00:00.000Z",
+  "userAgent": "fixture",
+  "device": "QY-QYSC-S-98BE",
+  "cubeOrientation": "",
+  "letterPairMode": false,
+  "timedMode": true
+ },
+ "dropped": 0,
+ "mismatches": 0,
+ "events": [
+  {
+   "at": 1000,
+   "k": "connect",
+   "device": "QY-QYSC-S-98BE",
+   "lib": "btcube-web"
+  },
+  {
+   "at": 1000,
+   "k": "state",
+   "type": "hello",
+   "turns": 0,
+   "pattern": "0,1,2,3,4,5,6,7/00000000 0,1,2,3,4,5,6,7,8,9,10,11/000000000000"
+  },
+  {
+   "at": 1000,
+   "k": "arm",
+   "scramble": "D R U R' D' R U' R'",
+   "next": null,
+   "letterPair": true,
+   "phase": "awaiting_solve",
+   "carried": 0
+  },
+  {
+   "at": 1100,
+   "k": "lib",
+   "move": "R",
+   "src": "live",
+   "ct": 160
+  },
+  {
+   "at": 1100,
+   "k": "move",
+   "raw": "R",
+   "from": "awaiting_solve",
+   "to": "solving",
+   "off": 9,
+   "ct": 100
+  },
+  {
+   "at": 1100,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "4,0,2,3,7,5,6,1/21001002 0,8,2,3,4,10,6,7,5,9,1,11/000000000000"
+  },
+  {
+   "at": 1200,
+   "k": "lib",
+   "move": "U",
+   "src": "live",
+   "ct": 320
+  },
+  {
+   "at": 1200,
+   "k": "move",
+   "raw": "U",
+   "from": "solving",
+   "to": "solving",
+   "off": 14,
+   "ct": 200
+  },
+  {
+   "at": 1200,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "0,2,3,4,7,5,6,1/10021002 8,2,3,0,4,10,6,7,5,9,1,11/000000000000"
+  },
+  {
+   "at": 1300,
+   "k": "lib",
+   "move": "R'",
+   "src": "live",
+   "ct": 480
+  },
+  {
+   "at": 1300,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 8,
+   "ct": 300
+  },
+  {
+   "at": 1300,
+   "k": "lib",
+   "move": "R",
+   "src": "guessed",
+   "ct": null
+  },
+  {
+   "at": 1300,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 14
+  },
+  {
+   "at": 1300,
+   "k": "state",
+   "type": "state",
+   "turns": 2,
+   "ok": true,
+   "pattern": "0,2,3,4,7,5,6,1/10021002 8,2,3,0,4,10,6,7,5,9,1,11/000000000000"
+  },
+  {
+   "at": 1300,
+   "k": "doubt",
+   "raw": "R'"
+  },
+  {
+   "at": 1400,
+   "k": "lib",
+   "move": "D",
+   "src": "live",
+   "ct": 640
+  },
+  {
+   "at": 1400,
+   "k": "move",
+   "raw": "D",
+   "from": "solving",
+   "to": "solving",
+   "off": 18,
+   "ct": 400
+  },
+  {
+   "at": 1400,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "0,2,3,4,5,6,1,7/10020021 8,2,3,0,7,4,10,6,5,9,1,11/000000000000"
+  },
+  {
+   "at": 1500,
+   "k": "lib",
+   "move": "R",
+   "src": "live",
+   "ct": 800
+  },
+  {
+   "at": 1500,
+   "k": "move",
+   "raw": "R",
+   "from": "solving",
+   "to": "solving",
+   "off": 18,
+   "ct": 500
+  },
+  {
+   "at": 1500,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "5,0,3,4,7,6,1,2/22022022 8,5,3,0,7,1,10,6,4,9,2,11/000000000000"
+  },
+  {
+   "at": 1600,
+   "k": "lib",
+   "move": "U'",
+   "src": "live",
+   "ct": 960
+  },
+  {
+   "at": 1600,
+   "k": "move",
+   "raw": "U'",
+   "from": "solving",
+   "to": "solving",
+   "off": 15,
+   "ct": 600
+  },
+  {
+   "at": 1600,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "4,5,0,3,7,6,1,2/22202022 0,8,5,3,7,1,10,6,4,9,2,11/000000000000"
+  },
+  {
+   "at": 1700,
+   "k": "lib",
+   "move": "R'",
+   "src": "live",
+   "ct": 1120
+  },
+  {
+   "at": 1700,
+   "k": "move",
+   "raw": "R'",
+   "from": "solving",
+   "to": "solving",
+   "off": 13,
+   "ct": 700
+  },
+  {
+   "at": 1700,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "5,2,0,3,4,6,1,7/10200021 0,2,5,3,7,4,10,6,8,9,1,11/000000000000"
+  },
+  {
+   "at": 1800,
+   "k": "lib",
+   "move": "D'",
+   "src": "live",
+   "ct": 1280
+  },
+  {
+   "at": 1800,
+   "k": "doubt_solved",
+   "turn": "R'"
+  },
+  {
+   "at": 1800,
+   "k": "solved",
+   "combined": false,
+   "moves": 10
+  },
+  {
+   "at": 1800,
+   "k": "move",
+   "raw": "D'",
+   "from": "solving",
+   "to": "idle",
+   "off": 8,
+   "ct": 800
+  },
+  {
+   "at": 1800,
+   "k": "state",
+   "type": "state",
+   "turns": 1,
+   "ok": true,
+   "pattern": "5,2,0,3,7,4,6,1/10201002 0,2,5,3,4,10,6,7,8,9,1,11/000000000000"
+  }
+ ]
+}

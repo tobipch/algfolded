@@ -1,0 +1,85 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`cube log replay > ./fixtures/cubelogs/cancellation.json 1`] = `
+[
+  "armed arm awaiting_solve",
+  "firstMove R",
+  "turn R awaiting_solve > solving",
+  "turn U solving > solving",
+  "turn R' solving > solving",
+  "turn D solving > solving",
+  "turn R solving > solving",
+  "turn U' solving > solving",
+  "turn R' solving > solving",
+  "turn R' solving > solving",
+  "turn D' solving > solving",
+  "turn R solving > solving",
+  "turn U2 solving > solving",
+  "turn R' solving > solving",
+  "turn D solving > solving",
+  "turn R solving > solving",
+  "turn D' solving > solving",
+  "solved combined moves=R U R' D R U' R' R' D' R U2 R' D R D' U2",
+  "turn U2 solving > idle",
+]
+`;
+
+exports[`cube log replay > ./fixtures/cubelogs/normal-solve.json 1`] = `
+[
+  "armed arm awaiting_solve",
+  "firstMove R",
+  "turn R awaiting_solve > solving",
+  "turn U solving > solving",
+  "turn R' solving > solving",
+  "turn D solving > solving",
+  "turn R solving > solving",
+  "turn U' solving > solving",
+  "turn R' solving > solving",
+  "solved moves=R U R' D R U' R' D'",
+  "turn D' solving > idle",
+]
+`;
+
+exports[`cube log replay > ./fixtures/cubelogs/qiyi-taken-back.json 1`] = `
+[
+  "armed arm awaiting_solve",
+  "firstMove R",
+  "turn R awaiting_solve > solving",
+  "turn U solving > solving",
+  "turn R' solving > solving",
+  "turn R solving > solving",
+  "doubt R'",
+  "turn D solving > solving",
+  "turn R solving > solving",
+  "turn U' solving > solving",
+  "turn R' solving > solving",
+  "doubtSolved R'",
+  "solved moves=R U R' R R' D R U' R' D'",
+  "turn D' solving > idle",
+]
+`;
+
+exports[`cube log replay > ./fixtures/cubelogs/u-then-u4.json 1`] = `
+[
+  "armed arm awaiting_solve",
+  "firstMove R",
+  "turn R awaiting_solve > solving",
+  "turn U solving > solving",
+  "turn U solving > solving",
+  "turn U solving > solving",
+  "turn U solving > solving",
+  "reset",
+  "turn U solving > solving [reset]",
+  "armed rearm awaiting_solve",
+  "firstMove R",
+  "turn R awaiting_solve > solving",
+  "turn U solving > solving",
+  "turn R' solving > solving",
+  "turn D solving > solving",
+  "turn R solving > solving",
+  "turn U' solving > solving",
+  "turn R' solving > solving",
+  "solved moves=R U R' D R U' R' D'",
+  "turn D' solving > idle",
+]
+`;
