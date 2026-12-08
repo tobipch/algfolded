@@ -23,7 +23,7 @@ const armed = async (scramble: string) => {
   const bt = useBluetoothCubeStore()
   bt.forceLetterPair = true
   await bt.startTracking(scramble)
-  return { bt, onMove: bt._getInternals().onMove as (m: string) => void }
+  return { bt, onMove: bt._getInternals().onMove as (m: string, cubeTime?: number | null) => void }
 }
 
 describe('solve timing in the cube store', () => {
@@ -35,10 +35,21 @@ describe('solve timing in the cube store', () => {
     expect(bt.phase).toBe('idle')
     expect(bt.consumeSolveTiming()).toEqual({
       armedAt: 1000,
-      moves: [{ move: "U'", t: 1700 }, { move: "R'", t: 2000 }],
+      moves: [{ move: "U'", t: 1700, c: null }, { move: "R'", t: 2000, c: null }],
       solvedAt: 2000,
     })
     expect(bt.consumeSolveTiming()).toBeNull()
+  })
+
+  it('keeps the time the cube reports next to the arrival time', async () => {
+    const { bt, onMove } = await armed("R U")
+    now = 1700; onMove("U'", 50000)
+    now = 1720; onMove("R'", 50180) // arrived in the next packet, turned 180 ms later
+    const timing = bt.consumeSolveTiming()!
+    expect(timing.moves).toEqual([
+      { move: "U'", t: 1700, c: 50000 },
+      { move: "R'", t: 1720, c: 50180 },
+    ])
   })
 
   it('restarts the clock when the attempt is undone back to the start', async () => {
@@ -48,7 +59,7 @@ describe('solve timing in the cube store', () => {
     expect(bt.phase).toBe('awaiting_solve')
     now = 2600; onMove("U'")
     now = 2800; onMove("R'")
-    const timing = bt.consumeSolveTiming()
+    const timing = bt.consumeSolveTiming()!
     expect(timing.armedAt).toBe(1600)
     expect(timing.moves.map((m: { t: number }) => m.t)).toEqual([2600, 2800])
   })

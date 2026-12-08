@@ -3,8 +3,15 @@
 // recall    : the case was on screen and the cube armed, until the first move
 // execution : the first move until the cube reached solved
 //
-// Pure: no store, no DOM. All times are on one clock (performance.now() in
-// the app), in milliseconds.
+// Pure: no store, no DOM. Times are in milliseconds. `armedAt`, `t` and
+// `solvedAt` are on the browser clock (performance.now() in the app): when a
+// turn *arrived*. `c` is when the cube says the turn *happened*, on the cube's
+// own clock, for cubes that report it. Bluetooth delivers turns in intervals
+// of 15 to 50 ms and some cubes bundle several into one packet, so arrival
+// times jitter; the cube's times do not. Execution, TPS and pauses therefore
+// use the cube clock when every turn of the solve has one, and fall back to
+// the arrival times otherwise. Recall always uses the browser clock: arming
+// happens in the browser, and a few tens of ms do not matter over seconds.
 
 /** A recall longer than this is a pause (phone, drink, chat), not a recall. */
 export const MAX_RECALL_MS = 20000
@@ -57,7 +64,17 @@ export const countStm = (moves: string[]): number => {
 
 export interface TimedMove {
     move: string
+    /** arrival, browser clock */
     t: number
+    /** when the cube says it happened, cube clock; null/absent when not reported */
+    c?: number | null
+}
+
+/** The raw record of one solve, as the cube store hands it out. */
+export interface RawSolveTiming {
+    armedAt: number | null
+    moves: TimedMove[]
+    solvedAt: number
 }
 
 export interface SolveTiming {
@@ -73,6 +90,23 @@ export interface SolveTiming {
     maxPauseMs: number
     /** STM turn number (1-based) the longest gap followed; null without a gap */
     maxPauseAfterMove: number | null
+    /** which clock execution, TPS and pauses were measured on */
+    clock: 'cube' | 'local'
+}
+
+/**
+ * The cube's timestamps for these turns, or null when they cannot be trusted:
+ * a turn without one, time running backwards, or a span far off the arrival
+ * span (a clock reset or a wrong tick rate).
+ */
+const cubeTimes = (moves: TimedMove[]): number[] | null => {
+    const c = moves.map(m => m.c)
+    if (!c.every((v): v is number => typeof v === 'number' && Number.isFinite(v))) return null
+    for (let i = 1; i < c.length; i++) if (c[i] < c[i - 1]) return null
+    const cubeSpan = c[c.length - 1] - c[0]
+    const localSpan = moves[moves.length - 1].t - moves[0].t
+    if (Math.abs(cubeSpan - localSpan) > 1000 + 0.25 * Math.max(cubeSpan, localSpan)) return null
+    return c
 }
 
 /**
@@ -94,13 +128,17 @@ export const computeSolveTiming = (
         recallMs = r >= 0 && r <= MAX_RECALL_MS ? r : null
     }
 
-    const execMs = Math.max(0, solvedAt - first)
+    const cube = cubeTimes(moves)
+    const times = cube ?? moves.map(m => m.t)
+    // on the cube clock the solve ends with its last turn; on the browser
+    // clock it ends when the solving turn arrived
+    const execMs = cube ? cube[cube.length - 1] - cube[0] : Math.max(0, solvedAt - first)
 
     const names = moves.map(m => m.move)
     let maxPauseMs = 0
     let pauseAt = -1
     for (let i = 1; i < moves.length; i++) {
-        const gap = moves[i].t - moves[i - 1].t
+        const gap = times[i] - times[i - 1]
         if (gap > maxPauseMs) {
             maxPauseMs = gap
             pauseAt = i
@@ -117,7 +155,26 @@ export const computeSolveTiming = (
         tps: execMs > 0 ? stm / (execMs / 1000) : null,
         maxPauseMs,
         maxPauseAfterMove,
+        clock: cube ? 'cube' : 'local',
     }
+}
+
+/**
+ * One solve that finished two cases (a cancellation between them), split
+ * after its first `k` turns. The first case keeps the arm time and ends with
+ * its last turn; the second never had a recall of its own.
+ */
+export const splitSolveTiming = (
+    raw: RawSolveTiming | null | undefined,
+    k: number,
+): [RawSolveTiming | null, RawSolveTiming | null] => {
+    if (!raw || !Array.isArray(raw.moves)) return [null, null]
+    const a = raw.moves.slice(0, k)
+    const b = raw.moves.slice(k)
+    return [
+        a.length > 0 ? {armedAt: raw.armedAt, moves: a, solvedAt: a[a.length - 1].t} : null,
+        b.length > 0 ? {armedAt: null, moves: b, solvedAt: raw.solvedAt} : null,
+    ]
 }
 
 /**

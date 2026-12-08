@@ -8,6 +8,10 @@ import jsonRaw from './scripts/vite-plugin-json-raw.mjs'
 export default defineConfig({
   base: '',
   plugins: [vue(), jsonRaw()],
+  // which build a downloaded cube log came from (Vercel sets the commit)
+  define: {
+    __BUILD_SHA__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'dev'),
+  },
   server: {
     // The API lives in Vercel functions (api/). Run `vercel dev` (port 3000)
     // next to `npm run dev` to get a working backend locally.

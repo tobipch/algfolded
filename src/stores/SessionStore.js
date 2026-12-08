@@ -3,8 +3,8 @@ import {computed, reactive, ref, watch} from "vue";
 import {random_element} from "@/helpers/helpers";
 import {makeScramble, displayAlg} from "@/helpers/scramble_utils"
 import {detectAlg, normalizeMoves} from "@/helpers/alg_match"
-import {updateEma, caseWeight, weightedRandomPick, median} from "@/helpers/srs"
-import {computeSolveTiming} from "@/helpers/solve_timing"
+import {updateEma, caseWeight, weightedRandomPick, median, MIN_SOLVES_WEIGHTED} from "@/helpers/srs"
+import {computeSolveTiming, splitSolveTiming} from "@/helpers/solve_timing"
 import {useSettingsStore} from "@/stores/SettingsStore"
 import {useAlgsetStore} from "@/stores/AlgsetStore"
 import {useSolveSyncStore} from "@/stores/SolveSyncStore"
@@ -13,6 +13,7 @@ import {usePreferredAlgStore} from "@/stores/PreferredAlgStore"
 import {useCustomAlgsStore} from "@/stores/CustomAlgsStore"
 import {useDisplayStore} from "@/stores/DisplayStore"
 import {i18n} from "@/locale"
+import {splitCombined} from "@/helpers/cancellation"
 import {LEGACY_ALGSET_ID} from "@/algsets/registry"
 import {readNamespaced, writeNamespaced, migrateToNamespaced, readJson, writeJson, readString,
     isFlatSession, isFlatSrs, isFlatNumber} from "@/helpers/namespaced_storage"
@@ -152,7 +153,9 @@ export const useSessionStore = defineStore('session', () => {
 
     // Pick a single key honoring recap mode, cooldown and the `avoid` set.
     // Returns null only when no admissible key exists (recap exhausted).
-    const chooseKey = (avoid = new Set()) => {
+    // `uniform`: every admissible case equally likely, no weighting.
+    /** @param {Set<string>} [avoid] @param {{uniform?: boolean}} [options] */
+    const chooseKey = (avoid = new Set(), {uniform = false} = {}) => {
         if (store.keys.length === 0) return null
         if (store.mode === 'recap') {
             const zero = casesWithZeroCount.value
@@ -164,10 +167,13 @@ export const useSessionStore = defineStore('session', () => {
         let candidates = store.keys.filter(k => !recentSet.has(k) && !avoid.has(k))
         if (candidates.length === 0) candidates = store.keys.filter(k => !avoid.has(k))
         if (candidates.length === 0) candidates = store.keys
+        if (uniform) return random_element(candidates)
 
         const settingsStore = useSettingsStore()
         if (settingsStore.store.smartSelection) {
+            // the median over the cases that are weighted by their times
             const emas = candidates
+                .filter(k => (srsData[k]?.n ?? 0) >= MIN_SOLVES_WEIGHTED)
                 .map(k => srsData[k]?.a)
                 .filter(a => a != null)
             const med = median(emas)
@@ -191,8 +197,9 @@ export const useSessionStore = defineStore('session', () => {
     }
 
     // Choose a key, record it for cooldown, and bundle it with a fresh scramble.
-    const commitCase = (avoid) => {
-        const key = chooseKey(avoid)
+    /** @param {Set<string>} [avoid] @param {{uniform?: boolean}} [options] */
+    const commitCase = (avoid, options) => {
+        const key = chooseKey(avoid, options)
         if (key == null) return null
         recentCases.value.push(key)
         if (recentCases.value.length > 3) recentCases.value.shift()
@@ -440,13 +447,16 @@ export const useSessionStore = defineStore('session', () => {
         return {index, clientId, algUsed, timing}
     }
 
-    const stopTimer = () => {
+    // `start` / `end` (Date.now() values) default to the timer's start and
+    // now; a solve that finished two cases hands each its own share.
+    /** @param {{start?: number, end?: number}} [span] */
+    const stopTimer = ({start = timerStarted.value, end = Date.now()} = {}) => {
         const index = store.stats.length
         if (!sessionStartedAt.value) sessionStartedAt.value = Date.now()
         if (store.currentKey !== null) {
             recordSolve({
                 key: store.currentKey,
-                ms: Date.now() - timerStarted.value,
+                ms: end - start,
                 scramble: currentScramble.value,
             })
         }
@@ -474,6 +484,57 @@ export const useSessionStore = defineStore('session', () => {
         // A "repeat soon" flag has done its job once the case came up again.
         unflagDidntKnow(key)
         setRandomCase()
+    }
+
+    // --- Cancellations ----------------------------------------------------
+    // The case after the current one, for the smart cube: flowing into it, the
+    // end of one algorithm and the start of the next can cancel, and the cube
+    // then finishes both at once (see BluetoothCubeStore).
+    const nextScramble = () => store.upcoming[0]?.scramble ?? null
+
+    // Where in the last smart-cube solve the current case's algorithm ended,
+    // when that solve finished the next case too. `endA`: the first case's
+    // last move; `firstMoveB`: the next case's first move (Date.now() values).
+    /** @param {string} key */
+    const splitLastSolve = (key) => {
+        const bt = useBluetoothCubeStore()
+        const now = Date.now()
+        const moves = bt.lastSolveMoves || []
+        const times = bt.lastSolveTimes || []
+        const merged = useCustomAlgsStore().mergedAlgs(key)
+        const preferred = usePreferredAlgStore().resolvePreferred(key, merged)
+        const algs = preferred ? [preferred, ...merged.filter(a => a !== preferred)] : merged
+        const split = bt.lastSolveStart
+            ? splitCombined(bt.lastSolveStart, moves, algs)
+            : {k: moves.length, movesA: null, movesB: null}
+        const [timingA, timingB] = splitSolveTiming(bt.lastSolveTiming, split.k)
+        return {
+            k: split.k, total: moves.length, movesA: split.movesA, movesB: split.movesB,
+            endA: times[split.k - 1] ?? now, firstMoveB: times[split.k] ?? now,
+            timingA, timingB,
+        }
+    }
+
+    // Practice: one smart-cube solve finished the current case and the one
+    // after it. Both are booked, each with its own moves and, timed, its own
+    // time: the first up to its last move, the second from its first move.
+    // The second only if it is the case the cube was armed with.
+    /** @param {{timed: boolean}} options */
+    const stopCombined = ({timed}) => {
+        const key = store.currentKey
+        if (key == null) return
+        const bt = useBluetoothCubeStore()
+        const expected = bt.lastSolveNext
+        const split = splitLastSolve(key)
+        bt.lastSolveMoves = split.movesA
+        bt.lastSolveTiming = split.timingA
+        if (timed) stopTimer({end: split.endA})
+        else advanceCase()
+        if (!expected || store.currentScramble !== expected) { bt.lastSolveTiming = null; return }
+        bt.lastSolveMoves = split.movesB
+        bt.lastSolveTiming = split.timingB
+        if (timed) stopTimer({start: split.firstMoveB})
+        else advanceCase()
     }
 
     watch(store, () => { writeNamespaced(storeKey, algset.activeId, store) })
@@ -515,6 +576,7 @@ export const useSessionStore = defineStore('session', () => {
     return { store, srsData, didntKnowMap, sessionStartedAt, clearSession, setSelectedKeys, stats, deleteResult,
         observingResult, timerStarted, timerState, getTimerReady, startTimer, stopTimer,
         startRecap, clearRecapDone, currentScramble, casesWithZeroCount, flagDidntKnow, unflagDidntKnow,
-        untimedCount, lastPracticed, advanceCase, recordSolve, commitCase
+        untimedCount, lastPracticed, advanceCase, recordSolve, commitCase,
+        nextScramble, splitLastSolve, stopCombined
     }
 });

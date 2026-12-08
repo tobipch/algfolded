@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {describe, it, expect} from 'vitest'
-import {computeSolveTiming, countStm, meanOf, MAX_RECALL_MS} from '@/helpers/solve_timing'
+import {computeSolveTiming, countStm, meanOf, splitSolveTiming, MAX_RECALL_MS} from '@/helpers/solve_timing'
 
 // distinct faces in turn, so every reported turn is one STM turn
 const FACES = ['R', 'U', 'F', 'L', 'D', 'B']
@@ -100,5 +100,59 @@ describe('computeSolveTiming in STM', () => {
     expect(r.tps).toBeCloseTo(3)
     expect(r.maxPauseMs).toBe(790)
     expect(r.maxPauseAfterMove).toBe(1)
+  })
+})
+
+describe('the cube clock', () => {
+  it('measures execution and pauses on the cube clock when every turn has one', () => {
+    // arrivals bunched by the Bluetooth packets, the cube knows better
+    const r = computeSolveTiming(0, [
+      {move: 'R', t: 1000, c: 10000},
+      {move: 'U', t: 1040, c: 10100},
+      {move: 'F', t: 1040, c: 10500},
+      {move: 'L', t: 1080, c: 10560},
+    ], 1080)!
+    expect(r.clock).toBe('cube')
+    expect(r.execMs).toBe(560)
+    expect(r.maxPauseMs).toBe(400)
+    expect(r.maxPauseAfterMove).toBe(2)
+    expect(r.tps).toBeCloseTo(4 / 0.56)
+    expect(r.recallMs).toBe(1000) // recall stays on the browser clock
+  })
+
+  it('falls back to arrival times when a turn has no cube time', () => {
+    const r = computeSolveTiming(0, [
+      {move: 'R', t: 1000, c: 10000},
+      {move: 'U', t: 1300, c: null},
+    ], 1300)!
+    expect(r.clock).toBe('local')
+    expect(r.execMs).toBe(300)
+  })
+
+  it('falls back when the cube clock runs backwards or far off', () => {
+    const back = computeSolveTiming(0, [{move: 'R', t: 0, c: 500}, {move: 'U', t: 200, c: 100}], 200)!
+    expect(back.clock).toBe('local')
+    const far = computeSolveTiming(0, [{move: 'R', t: 0, c: 0}, {move: 'U', t: 200, c: 9000}], 200)!
+    expect(far.clock).toBe('local')
+  })
+})
+
+describe('splitSolveTiming', () => {
+  const raw = {
+    armedAt: 100,
+    moves: [{move: 'R', t: 500}, {move: 'U', t: 700}, {move: 'F', t: 900}, {move: 'L', t: 1000}],
+    solvedAt: 1000,
+  }
+
+  it('gives the first case the recall and the second none', () => {
+    const [a, b] = splitSolveTiming(raw, 2)
+    expect(a).toEqual({armedAt: 100, moves: raw.moves.slice(0, 2), solvedAt: 700})
+    expect(b).toEqual({armedAt: null, moves: raw.moves.slice(2), solvedAt: 1000})
+    expect(computeSolveTiming(b!.armedAt, b!.moves, b!.solvedAt)!.recallMs).toBeNull()
+  })
+
+  it('handles nothing to split', () => {
+    expect(splitSolveTiming(null, 2)).toEqual([null, null])
+    expect(splitSolveTiming(raw, 4)[1]).toBeNull()
   })
 })

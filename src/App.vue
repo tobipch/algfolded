@@ -3,6 +3,7 @@ import {RouterView} from 'vue-router'
 import NavBar from "@/components/nav/NavBar.vue";
 import CommandPalette from "@/components/command_palette/CommandPalette.vue";
 import AppFooter from "@/components/AppFooter.vue";
+import CubeLogBar from "@/components/CubeLogBar.vue";
 import "@/assets/global.css"
 import {useThemeStore} from "@/stores/ThemeStore";
 import {useSessionStore} from "@/stores/SessionStore";
@@ -39,6 +40,7 @@ watch(() => algset.loaded, (l) => {
       <RouterView/>
     </div>
     <AppFooter/>
+    <CubeLogBar/>
     <div v-if="display.toastVisible" class="app-toast" :class="'toast-' + display.toastType"
          @click="display.toastVisible = false">
       {{ display.toastMessage }}
