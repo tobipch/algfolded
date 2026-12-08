@@ -8,11 +8,16 @@ export function updateEma(oldEma, solveTimeSec, alpha = 0.3) {
     return alpha * solveTimeSec + (1 - alpha) * oldEma
 }
 
+// A case is weighted by its own times only once it has this many. Before that
+// a few early outliers would decide how often it comes up, so it is treated
+// like a case not practised yet.
+export const MIN_SOLVES_WEIGHTED = 5
+
 export function caseWeight(caseData, medianEma, globalCounter, totalCases, settings) {
     const { slownessPower = 2, recencyDecay = 0.5 } = settings
     const { a: ema, n: count, s: lastSolveIndex } = caseData
 
-    if (!count) return 10
+    if (!count || count < MIN_SOLVES_WEIGHTED || ema == null) return 10
 
     const slowness = Math.max(0.1, Math.min(ema / medianEma, 10))
     const solvesSince = globalCounter - (lastSolveIndex || 0)
