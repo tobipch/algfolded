@@ -19,11 +19,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # An LTS line, pinned: from Node 25 on, Node's own experimental
-          # localStorage global shadows jsdom's and is undefined in the tests
-          # (lts/* resolved to 26 and 177 store tests failed). 22 is also what
-          # update-algs.yml uses.
-          node-version: 22
+          # Always the current LTS. src/test/setup.ts makes the tests work
+          # with Node's own localStorage (Node 25+) as well.
+          node-version: lts/*
           cache: npm
 
       - run: npm ci
