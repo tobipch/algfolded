@@ -230,21 +230,27 @@ export interface ManualSummary {
     cases: number
     totalMs: number
     msPerCase: number
+    /** One time per space press: per case, or per block of cases. */
     caseTimes: number[]
+    /** The cases each of those times covered, in order. */
+    stepKeys: string[][]
 }
 
 /**
  * Without a smart cube nothing about a case is observable except when the user
  * moved on from it, so the time from one space press to the next is all there
- * is.
+ * is. A press can move on by one case or by a whole block of them; `stepKeys`
+ * says which cases each time covered (without it, one case per time).
  */
-export const summarizeManual = (caseTimes: number[]): ManualSummary => {
+export const summarizeManual = (caseTimes: number[], stepKeys: string[][] = []): ManualSummary => {
     const totalMs = caseTimes.reduce((t, ms) => t + ms, 0)
+    const cases = caseTimes.reduce((n, _, i) => n + (stepKeys[i]?.length || 1), 0)
     return {
-        cases: caseTimes.length,
+        cases,
         totalMs,
-        msPerCase: caseTimes.length > 0 ? totalMs / caseTimes.length : 0,
+        msPerCase: cases > 0 ? totalMs / cases : 0,
         caseTimes: [...caseTimes],
+        stepKeys: caseTimes.map((_, i) => [...(stepKeys[i] || [])]),
     }
 }
 

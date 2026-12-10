@@ -10,7 +10,8 @@ import {msToClock} from "@/helpers/time_formatter";
 //
 // The list scrolls rather than turning pages: a finished case slides out at the
 // top and everything moves up one, so the next case is always already in view
-// while the current one is being turned.
+// while the current one is being turned. Without a cube, in blocks, the whole
+// block is current and space swaps it for the next one at once.
 const props = defineProps({
   clockMs: {type: Number, default: 0},
   wrongFeedback: {type: Boolean, default: false},
@@ -24,6 +25,9 @@ const algset = useAlgsetStore()
 
 const label = (key) => algset.caseLabel(key)
 const progressPct = computed(() => Math.round(flow.progress * 100))
+const inBlocks = computed(() => flow.step > 1)
+const hint = computed(() => flow.tracked ? 'flow.hint_cube'
+    : inBlocks.value ? 'flow.hint_manual_block' : 'flow.hint_manual')
 const clock = computed(() => msToClock(props.clockMs))
 </script>
 
@@ -49,7 +53,8 @@ const clock = computed(() => msToClock(props.clockMs))
       </span>
     </div>
 
-    <TransitionGroup tag="div" name="flow-scroll" class="flow-cases">
+    <!-- a block is swapped whole, without the scroll -->
+    <TransitionGroup tag="div" :name="inBlocks ? 'flow-block' : 'flow-scroll'" class="flow-cases">
       <div
           v-for="item in flow.visibleCases"
           :key="item.index"
@@ -69,7 +74,7 @@ const clock = computed(() => msToClock(props.clockMs))
     <slot/>
 
     <p class="text-muted small flow-hint mb-0">
-      {{ flow.tracked ? $t('flow.hint_cube') : $t('flow.hint_manual') }}
+      {{ $t(hint) }}
     </p>
   </div>
 </template>

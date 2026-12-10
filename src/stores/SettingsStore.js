@@ -21,6 +21,9 @@ const defaultSettings = {
     timedMode: true,
     // flow mode: how many cases one run drills
     flowCases: 20,
+    // flow mode without a smart cube: space moves on by the "block" of five
+    // cases on screen, or by one "case" (timing every case on its own)
+    flowManualStep: "block",
     // how algorithms are displayed: "commutator" notation or "expanded" moves
     algNotation: "commutator",
     slownessPower: 2,
@@ -44,6 +47,9 @@ export const useSettingsStore = defineStore('settings', () => {
         const pages = Math.floor(Number(store.flowPages))
         if (pages >= 1 && saved.flowCases == null) store.flowCases = pages * 5
         delete store.flowPages
+    }
+    if (store.flowManualStep !== 'block' && store.flowManualStep !== 'case') {
+        store.flowManualStep = defaultSettings.flowManualStep
     }
 
     const resetDefaults = () => {

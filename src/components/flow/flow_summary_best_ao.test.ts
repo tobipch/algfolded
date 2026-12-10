@@ -30,7 +30,7 @@ const flow = {
   emaSnapshot: {},
   bucket: [] as string[],
   summary: summarizeFlow(records),
-  manualSummary: { cases: 0, totalMs: 0, msPerCase: 0, caseTimes: [] as number[] },
+  manualSummary: { cases: 0, totalMs: 0, msPerCase: 0, caseTimes: [] as number[], stepKeys: [] as string[][] },
   comparableRuns: RUNS,
   runStats: summarizeRuns(RUNS),
 }

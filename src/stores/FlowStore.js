@@ -54,6 +54,10 @@ export const useFlowStore = defineStore('flow', () => {
 
     const caseCount = ref(1)
     const tracked = ref(false)          // a smart cube was connected at start
+    // Without a cube: how many cases one space press moves on by. 1 times every
+    // case on its own; a whole block keeps the hand on the cube for the five
+    // cases on screen. Always 1 with a cube, which moves on by itself.
+    const step = ref(1)
     const active = ref(false)
     const finished = ref(false)
 
@@ -74,7 +78,9 @@ export const useFlowStore = defineStore('flow', () => {
     // was never completed, so it is not a case record, but it did cost time.
     const abandonedMs = ref(0)
     /** @type {import('vue').Ref<number[]>} */
-    const caseTimes = ref([])           // untracked runs: one wall time per case
+    const caseTimes = ref([])           // untracked runs: one wall time per space press
+    /** @type {import('vue').Ref<string[][]>} */
+    const stepKeys = ref([])            // untracked runs: the cases each press covered
     const wrongIndex = ref(-1)          // case in the queue shown as wrong
     const wrongFlash = ref(0)           // bumped to replay the shake
 
@@ -169,17 +175,18 @@ export const useFlowStore = defineStore('flow', () => {
     const totalCases = computed(() => caseCount.value)
     const completedCases = computed(() => tracked.value
         ? records.value.length
-        : caseTimes.value.length)
+        : stepKeys.value.reduce((n, keys) => n + keys.length, 0))
     const progress = computed(() => totalCases.value > 0
         ? Math.min(1, completedCases.value / totalCases.value) : 0)
 
     // What is on screen: the current case and the ones after it, each with its
     // position in the run (a stable key for the scroll) and its state,
-    // 'current' | 'wrong' | 'ahead'.
+    // 'current' | 'wrong' | 'ahead'. In blocks every case on screen is current:
+    // they are all to be executed before the next press.
     const visibleCases = computed(() =>
         queue.value.slice(caseIndex.value, caseIndex.value + VISIBLE_CASES).map((item, i) => {
             const index = caseIndex.value + i
-            const state = i > 0 ? 'ahead' : index === wrongIndex.value ? 'wrong' : 'current'
+            const state = i >= step.value ? 'ahead' : index === wrongIndex.value ? 'wrong' : 'current'
             return {...item, index, state}
         }))
 
@@ -238,18 +245,24 @@ export const useFlowStore = defineStore('flow', () => {
         armSeq.value++
     }
 
-    // Move on to the case after the current one, or end the run after the last.
-    const advance = (now = Date.now()) => {
-        caseIndex.value++
+    // Move on by `by` cases (one, or a block), or end the run after the last.
+    const advance = (now = Date.now(), by = 1) => {
+        caseIndex.value += by
         if (caseIndex.value >= caseCount.value) { finish(now, true); return }
         fillQueue()
         if (!currentCase.value) { finish(now); return }
         armCurrent(now)
     }
 
-    const start = ({cases: count, tracked: isTracked}, now = Date.now()) => {
+    /**
+     * @param {{cases: number, tracked: boolean, block?: boolean}} options
+     *   `block`: without a cube, space moves on by the whole block on screen
+     * @param {number} [now]
+     */
+    const start = ({cases: count, tracked: isTracked, block = false}, now = Date.now()) => {
         caseCount.value = Math.max(1, Math.floor(count) || 1)
         tracked.value = !!isTracked
+        step.value = !isTracked && block ? VISIBLE_CASES : 1
         selection.value = selectionSignature(session.store.keys)
         active.value = true
         finished.value = false
@@ -258,6 +271,7 @@ export const useFlowStore = defineStore('flow', () => {
         caseIndex.value = 0
         records.value = []
         caseTimes.value = []
+        stepKeys.value = []
         wrongIndex.value = -1
         abandonedMs.value = 0
         // With a cube the clock waits for the first move, the way a solve is
@@ -355,12 +369,17 @@ export const useFlowStore = defineStore('flow', () => {
         advance(now)
     }
 
-    /** Without a cube the user says when a case is done, with space. */
+    /**
+     * Without a cube the user says when a case is done, with space - or, in
+     * blocks, when every case on screen is done.
+     */
     const advanceManually = (now = Date.now()) => {
         if (!active.value || finished.value || tracked.value) return
+        const covered = queue.value.slice(caseIndex.value, caseIndex.value + step.value)
         caseTimes.value.push(Math.max(0, now - caseStartedAt))
+        stepKeys.value.push(covered.map(c => c.key))
         attempt = null
-        advance(now)
+        advance(now, Math.max(1, covered.length))
     }
 
     // Keep a completed run so later runs have something to be compared against.
@@ -417,6 +436,8 @@ export const useFlowStore = defineStore('flow', () => {
         caseIndex.value = 0
         records.value = []
         caseTimes.value = []
+        stepKeys.value = []
+        step.value = 1
         abandonedMs.value = 0
         wrongIndex.value = -1
         startedAt.value = 0
@@ -448,11 +469,11 @@ export const useFlowStore = defineStore('flow', () => {
         : null)
     const manualSummary = computed(() => tracked.value
         ? null
-        : summarizeManual(caseTimes.value))
+        : summarizeManual(caseTimes.value, stepKeys.value))
 
     return {
-        caseCount, tracked, active, finished,
-        queue, caseIndex, armSeq, records, caseTimes, abandonedMs,
+        caseCount, tracked, step, active, finished,
+        queue, caseIndex, armSeq, records, caseTimes, stepKeys, abandonedMs,
         wrongIndex, wrongFlash, startedAt, endedAt,
         currentCase, nextCase, visibleCases, totalCases, completedCases, progress,
         start, noteMove, noteWrong, retryCurrent, completeCurrent,

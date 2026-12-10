@@ -67,7 +67,11 @@ const beginRun = () => {
   }
   showHint.value = false
   wrongFeedback.value = false
-  flow.start({cases: settings.store.flowCases, tracked: bt.connected})
+  flow.start({
+    cases: settings.store.flowCases,
+    tracked: bt.connected,
+    block: settings.store.flowManualStep === 'block',
+  })
 }
 
 // --- arming ---------------------------------------------------------------
@@ -200,7 +204,7 @@ const onKeyDown = (e) => {
   e.preventDefault()
   if (e.repeat) return
   // Without a cube nothing about a case can be measured, so space is the
-  // only control: it moves on to the next case.
+  // only control: it moves on to the next case, or the next block of them.
   if (!flow.tracked) flow.advanceManually()
 }
 

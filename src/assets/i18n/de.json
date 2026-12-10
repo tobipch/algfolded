@@ -54,6 +54,10 @@
       "flow_btn_title": "Fälle direkt hintereinander trainieren, den nächsten schon im Blick",
       "flow_explainer": "Ein Fall nach dem anderen, die nächsten vier schon im Blick, kein Scramble dazwischen.",
       "flow_cases": "Fälle pro Durchgang",
+      "flow_step": "Ohne Smartcube geht die Leertaste weiter um",
+      "flow_step_title": "Mit Smartcube geht jeder Fall von selbst weiter.",
+      "flow_step_block": "fünf Fälle",
+      "flow_step_case": "einen Fall",
       "flow_drill_bucket": "Schwierige Fälle üben ({n})"
     },
     "presets": {
@@ -130,6 +134,7 @@
       "wrong_execution": "Das ist nicht der Fall — rückgängig machen und neu versuchen",
       "hint_cube": "D4 oder U4 startet den Fall neu, L4 zeigt den Algorithmus. Esc beendet die Session.",
       "hint_manual": "Leertaste geht zum nächsten Fall. Mit einem Smartcube wird jeder Fall gemessen. Esc beendet die Session.",
+      "hint_manual_block": "Leertaste zeigt die nächsten fünf Fälle. Mit einem Smartcube wird jeder Fall gemessen. Esc beendet die Session.",
       "case_reset_toast": "Fall zurückgesetzt. Neu versuchen, vom Würfel wie er gerade steht.",
       "summary_title": "Zusammenfassung",
       "train_again": "Nochmal",
@@ -149,7 +154,8 @@
       "col_tps": "TPS",
       "col_delta": "vs. dein Schnitt",
       "case_trend": "Zeit pro Fall",
-      "untracked_note": "Ohne Smartcube wird nur die Zeit von einem Leertastendruck zum nächsten gemessen, daher wurden keine Solves gespeichert.",
+      "block_trend": "Zeit pro fünf Fälle",
+      "untracked_note": "Jede Zeit läuft von einem Leertastendruck zum nächsten, enthält also auch das Lesen der Fälle. Zeiten ohne Smartcube landen nicht in deiner Statistik, und schwierige Fälle werden nur mit Smartcube gesammelt.",
       "nothing_recorded": "In dieser Session wurde nichts aufgezeichnet.",
       "runs_none": "Das war dein erster vollständiger Durchgang mit einem Fall. Mach ein paar mehr, dann erscheint hier der Vergleich. | Das war dein erster vollständiger Durchgang mit {cases} Fällen. Mach ein paar mehr, dann erscheint hier der Vergleich.",
       "runs_ao5": "Ao5",
