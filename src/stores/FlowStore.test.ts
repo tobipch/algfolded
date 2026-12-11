@@ -293,6 +293,46 @@ describe('an untracked flow run', () => {
     expect(flow.manualSummary).toMatchObject({ cases: 2, totalMs: 18000, msPerCase: 9000, caseTimes: [10000, 8000] })
   })
 
+  it('names the case behind every time', async () => {
+    const { flow } = await load()
+    flow.start({ cases: 2, tracked: false }, 0)
+    const keys = flow.queue.slice(0, 2).map((c) => c.key)
+    flow.advanceManually(1000)
+    flow.advanceManually(3000)
+    expect(flow.manualSummary?.stepKeys).toEqual([[keys[0]], [keys[1]]])
+  })
+
+  it('in blocks, moves on by the five cases on screen with one press', async () => {
+    const { session, flow } = await load()
+    flow.start({ cases: 12, tracked: false, block: true }, 0)
+    expect(flow.step).toBe(5)
+    // the whole block is to be executed, not just its first case
+    expect(flow.visibleCases.map((c) => c.state)).toEqual(Array(5).fill('current'))
+    const first = flow.visibleCases.map((c) => c.key)
+
+    flow.advanceManually(10000)
+    expect(flow.caseIndex).toBe(5)
+    expect(flow.completedCases).toBe(5)
+    flow.advanceManually(18000)
+    expect(flow.caseIndex).toBe(10)
+    // the last block is what is left of the run
+    expect(flow.visibleCases).toHaveLength(2)
+    flow.advanceManually(21000)
+
+    expect(flow.finished).toBe(true)
+    expect(session.stats()).toHaveLength(0)
+    expect(flow.manualSummary).toMatchObject({ cases: 12, totalMs: 21000, msPerCase: 1750, caseTimes: [10000, 8000, 3000] })
+    expect(flow.manualSummary?.stepKeys.map((k) => k.length)).toEqual([5, 5, 2])
+    expect(flow.manualSummary?.stepKeys[0]).toEqual(first)
+  })
+
+  it('ignores blocks when a cube is driving the run', async () => {
+    const { flow } = await load()
+    flow.start({ cases: 10, tracked: true, block: true }, 0)
+    expect(flow.step).toBe(1)
+    expect(flow.visibleCases.map((c) => c.state)).toEqual(['current', 'ahead', 'ahead', 'ahead', 'ahead'])
+  })
+
   it('ignores the manual advance once a cube is driving the run', async () => {
     const { flow } = await load()
     flow.start({ cases: 10, tracked: true }, 0)

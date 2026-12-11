@@ -61,6 +61,15 @@ describe('stores survive corrupt localStorage', () => {
     }
   })
 
+  it('SettingsStore defaults flow without a cube to blocks, and repairs a nonsense value', async () => {
+    for (const [stored, expected] of [[undefined, 'block'], ['case', 'case'], ['pages', 'block'], [7, 'block']] as const) {
+      vi.resetModules(); localStorage.clear(); freshPinia()
+      localStorage.setItem('ltctTrainerSettings', JSON.stringify({ flowManualStep: stored }))
+      const { useSettingsStore } = await import('@/stores/SettingsStore')
+      expect(useSettingsStore().store.flowManualStep).toBe(expected)
+    }
+  })
+
   it('BluetoothCubeStore keeps the cube log off on a corrupt switch', async () => {
     localStorage.setItem('algfolded_cubelog', '{kaputt')
     const { useBluetoothCubeStore } = await import('@/stores/BluetoothCubeStore')

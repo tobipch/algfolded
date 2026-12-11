@@ -54,6 +54,10 @@
       "flow_btn_title": "Enchaîner les cas, le suivant déjà visible",
       "flow_explainer": "Un cas après l'autre, les quatre suivants déjà visibles, sans mélange entre eux.",
       "flow_cases": "Cas par série",
+      "flow_step": "Sans smart cube, Espace avance de",
+      "flow_step_title": "Avec un smart cube chaque cas avance tout seul.",
+      "flow_step_block": "cinq cas",
+      "flow_step_case": "un cas",
       "flow_drill_bucket": "Travailler les cas difficiles ({n})"
     },
     "presets": {
@@ -130,6 +134,7 @@
       "wrong_execution": "Ce n'est pas le cas — annulez et réessayez",
       "hint_cube": "D4 ou U4 relance le cas, L4 montre l'algorithme. Esc termine la session.",
       "hint_manual": "Espace passe au cas suivant. Connectez un smart cube pour mesurer chaque cas. Esc termine la session.",
+      "hint_manual_block": "Espace affiche les cinq cas suivants. Connectez un smart cube pour mesurer chaque cas. Esc termine la session.",
       "case_reset_toast": "Cas relancé. Réessayez depuis le cube tel quel.",
       "summary_title": "Résumé de la session",
       "train_again": "Recommencer",
@@ -149,7 +154,8 @@
       "col_tps": "TPS",
       "col_delta": "vs votre moyenne",
       "case_trend": "Temps par cas",
-      "untracked_note": "Sans smart cube seul le temps entre deux appuis sur Espace est mesuré, aucun solve n'a donc été enregistré.",
+      "block_trend": "Temps par cinq cas",
+      "untracked_note": "Chaque temps va d'un appui sur Espace au suivant et inclut donc la lecture des cas. Les temps sans smart cube ne sont pas enregistrés dans vos statistiques, et les cas difficiles ne sont collectés qu'avec un smart cube.",
       "nothing_recorded": "Rien n'a été enregistré dans cette session.",
       "runs_none": "C'était votre première série complète d'un cas. Faites-en quelques-unes de plus et la comparaison apparaîtra ici. | C'était votre première série complète de {cases} cas. Faites-en quelques-unes de plus et la comparaison apparaîtra ici.",
       "runs_ao5": "Ao5",

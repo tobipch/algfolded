@@ -183,6 +183,13 @@ describe('summarising an untracked session', () => {
   it('survives having no cases', () => {
     expect(summarizeManual([])).toMatchObject({cases: 0, totalMs: 0, msPerCase: 0})
   })
+
+  it('counts the cases behind each time when a press covered a block', () => {
+    const s = summarizeManual([10000, 2000], [['a', 'b', 'c', 'd', 'e'], ['f']])
+    expect(s.cases).toBe(6)
+    expect(s.msPerCase).toBe(2000)
+    expect(s.stepKeys).toEqual([['a', 'b', 'c', 'd', 'e'], ['f']])
+  })
 })
 
 describe('comparing runs with each other', () => {

@@ -258,13 +258,20 @@ const caseChart = computed(() => {
   return {width, height, padLeft, padRight, bars, grid}
 })
 
-// Without a cube: the case-by-case trend, as bars of time per case.
+// Without a cube: the trend, as bars of time per space press - per case, or
+// per block of cases - each named by the cases it covered, so a slow bar can
+// be traced back to its case.
 const caseTimeChart = computed(() => {
   const times = manual.value?.caseTimes || []
   if (times.length === 0) return null
+  const keys = manual.value?.stepKeys || []
   const max = Math.max(...times) * 1.1 || 1
-  return times.map((ms, i) => ({i, ms, pct: (ms / max) * 100}))
+  return times.map((ms, i) => ({
+    i, ms, pct: (ms / max) * 100,
+    labels: (keys[i] || []).map(label).join('  '),
+  }))
 })
+const inBlocks = computed(() => (manual.value?.stepKeys || []).some(k => k.length > 1))
 
 const runRows = computed(() => series.value
     .map((r, i) => ({
@@ -578,9 +585,12 @@ const goSelect = () => router.push('select')
           {{ $t('flow.headline_sub_untracked', {perCase: fmt(manual.msPerCase)}) }}
         </div>
       </div>
-      <div class="text-muted text-uppercase small mb-2">{{ $t('flow.case_trend') }}</div>
+      <div class="text-muted text-uppercase small mb-2">
+        {{ inBlocks ? $t('flow.block_trend') : $t('flow.case_trend') }}
+      </div>
       <div v-for="row in caseTimeChart" :key="row.i" class="d-flex align-items-center gap-2 mb-1">
         <span class="text-muted small row-no">{{ row.i + 1 }}</span>
+        <span class="small text-nowrap row-cases" :class="{'is-block': inBlocks}">{{ row.labels }}</span>
         <div class="row-bar-track flex-grow-1">
           <div class="row-bar" :style="{width: row.pct + '%'}"></div>
         </div>
@@ -752,6 +762,9 @@ const goSelect = () => router.push('select')
   padding: 0.25rem 0;
 }
 .row-no { width: 1.5rem; }
+/* the case(s) behind a bar: one label, or a block of five */
+.row-cases { width: 4.5rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.row-cases.is-block { width: 13rem; }
 .row-time { width: 5rem; text-align: right; }
 .row-bar-track {
   height: 12px;

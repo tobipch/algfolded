@@ -6,6 +6,7 @@ import {useSessionStore} from "@/stores/SessionStore";
 import {useAlgsetStore} from "@/stores/AlgsetStore";
 import {useSettingsStore} from "@/stores/SettingsStore";
 import {useFlowStore} from "@/stores/FlowStore";
+import {useBluetoothCubeStore} from "@/stores/BluetoothCubeStore";
 import SideAccordion from "@/components/select_view/SideAccordion.vue";
 import {useI18n} from "vue-i18n";
 
@@ -39,6 +40,10 @@ const drillBucket = async () => {
   mode.value = 'flow'
   router.push('flow')
 }
+
+// With a cube the cube moves on by itself, so how space advances only means
+// something without one.
+const bt = useBluetoothCubeStore()
 
 const flowCases = computed({
   get: () => settings.store.flowCases,
@@ -117,6 +122,20 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
               tabindex="-1" @keydown.space.prevent=""
               v-model.number="flowCases">
         </div>
+        <div v-if="!bt.connected" class="d-flex align-items-center gap-2 my-1"
+             :title="$t('select.flow_step_title')">
+          <label class="form-label mb-0 flex-grow-1 small" for="flowStepSelect">
+            {{ $t("select.flow_step") }}
+          </label>
+          <select
+              id="flowStepSelect"
+              class="form-select form-select-sm flow-step"
+              tabindex="-1" @keydown.space.prevent=""
+              v-model="settings.store.flowManualStep">
+            <option value="block">{{ $t("select.flow_step_block") }}</option>
+            <option value="case">{{ $t("select.flow_step_case") }}</option>
+          </select>
+        </div>
       </template>
 
       <button
@@ -165,6 +184,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyDown))
 <style scoped>
 .flow-cases {
   width: 5rem;
+  flex: none;
+}
+.flow-step {
+  width: auto;
   flex: none;
 }
 </style>
