@@ -254,6 +254,18 @@ describe('recap', () => {
     expect(s.store.recapDone).toBe(false)
   })
 
+  it('keeps recap when the selection changes and restarts it over the new cases', async () => {
+    const s = await load()
+    s.setSelectedKeys(['c1', 'c2'])
+    s.startRecap()
+    s.startTimer(); s.stopTimer()
+
+    s.setSelectedKeys(['c1', 'c2', 'c3'])
+    expect(s.store.mode).toBe('recap')
+    expect(s.store.recapDone).toBe(false)
+    expect(s.casesWithZeroCount.sort()).toEqual(['c1', 'c2', 'c3'])
+  })
+
   it('starts the recap over and drops the offer', async () => {
     const s = await load()
     s.setSelectedKeys(['c1', 'c2'])

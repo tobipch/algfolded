@@ -265,7 +265,8 @@ export const useSessionStore = defineStore('session', () => {
             else refillUpcoming() // ensure the preview queue is populated after a reload
             return
         }
-        if (store.mode === 'recap') store.mode = 'practice'
+        // The mode is the user's choice and stays: a recap over a new selection
+        // starts fresh, because the counts are reset below.
         store.recapDone = false // a different selection is a different recap
         store.keys = keys
         recentCases.value = []
