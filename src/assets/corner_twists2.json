@@ -1148,7 +1148,8 @@
       "R U' R' U R D R' U' R U R' U' R D' R' U",
       "R U R' D' R U' R' U R U' R' D R U R' U'",
       "D R D' R' U' R D R' D' R D R' U R D' R'",
-      "D' R U R' D R D' R' D R U' R' D' R D R'"
+      "D' R U R' D R D' R' D R U' R' D' R D R'",
+      "D R U R' D2 R U' R' U R U' R' D2 R U R' U' D'"
     ],
     "buffers": {
       "UFR": "RDB",
