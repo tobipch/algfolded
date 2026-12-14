@@ -570,9 +570,9 @@
   "AEQ": {
     "algs": [
       "[U R' U: [R D' R', U2]]",
+      "[R U R' U: [R D' R', U2]]",
       "[x' U: [L2, U R U']]",
       "[F: [R' D2 R, U2]]",
-      "[R U R' U: [R D' R', U2]]",
       "[U' D' R U: [R' D' R, U2]]",
       "[U' R U: [R' D2 R, U2]]",
       "[U' D R U: [R' D R, U2]]"
@@ -1201,8 +1201,8 @@
       "[x: [R' D2 R, U2]]",
       "[U' R U' R': [R' D' R, U2]]",
       "[D R' F R: [R D R', U]]",
-      "[F' R: [U, R D2 R']]",
       "[U2 D' R' U: [R U' R', D]]",
+      "[F' R: [U, R D2 R']]",
       "[R' F2 R D': [R' D R, U2]]",
       "[y: [L2, U R U']]",
       "[U D' R U R': [R' D R, U]]",
@@ -2897,10 +2897,10 @@
   "AQE": {
     "algs": [
       "[U R' U': [R D' R', U2]]",
+      "[R U R' U': [R D' R', U2]]",
       "[U' R U': [R' D2 R, U2]]",
       "[x' U: [U R U', L2]]",
       "[F: [U2, R' D2 R]]",
-      "[R U R' U': [R D' R', U2]]",
       "[U' D' R U': [R' D' R, U2]]",
       "[U' D R U': [R' D R, U2]]"
     ],
@@ -11073,8 +11073,8 @@
   },
   "GCT": {
     "algs": [
-      "[R' U' R: [R D R', U]]",
       "[U' D R: [U, R D' R']]",
+      "[R' U' R: [R D R', U]]",
       "[D L2 D', R]"
     ],
     "buffers": {
@@ -15185,8 +15185,8 @@
     "algs": [
       "[D' R': [R U' R' U, B2]]",
       "[U D' R U' D: [R' U R, D2]]",
-      "[U D R U' R': [R' D R, U2]]",
       "[R' F': [D2, R U' R']]",
+      "[U D R U' R': [R' D R, U2]]",
       "[R' F' R U' D': [R D R', U']]",
       "[B: [R' U R, D2]]",
       "[y' R': [D2, R' U R]]",
@@ -15287,8 +15287,8 @@
   "GQZ": {
     "algs": [
       "[U' D': [R' U R, D2]]",
-      "[U: [D2, R U R']]",
       "[R U': [R' U' R, D']]",
+      "[U: [D2, R U R']]",
       "[r: [D, L U2 L']]",
       "[y': [D2, R' U R]]"
     ],
@@ -16977,8 +16977,8 @@
       "[R D': [B, R' D R D']]",
       "[D' R' D': [R D R', U']]",
       "[D' R' D: [U, R' D R]]",
-      "[R' D R': [F', R D' R' D]]",
       "[l D': [U, R D R']]",
+      "[R' D R': [F', R D' R' D]]",
       "[D R2 D', L']"
     ],
     "buffers": {
@@ -17010,8 +17010,8 @@
     "algs": [
       "[D' R': [B2, R U' R' U]]",
       "[U D' R U' D': [R' U R, D2]]",
-      "[U D R U' R': [U2, R' D R]]",
       "[R' F': [R U' R', D2]]",
+      "[U D R U' R': [U2, R' D R]]",
       "[R' F' R U2 D': [R D R', U]]",
       "[B: [D2, R' U R]]",
       "[F2: [R D' R', U']]",
@@ -18647,8 +18647,8 @@
   "GZQ": {
     "algs": [
       "[U' D: [R' U R, D2]]",
-      "[U: [R U R', D2]]",
       "[R U': [D', R' U' R]]",
+      "[U: [R U R', D2]]",
       "[r: [L U2 L', D]]",
       "[y': [R' U R, D2]]"
     ],
@@ -20319,8 +20319,8 @@
   "JCI": {
     "algs": [
       "[R U' D' R': [D, R' U R]]",
-      "[f' U: [R' D R, U2]]",
       "[R' D' R U' D: [R' D' R, U2]]",
+      "[f' U: [R' D R, U2]]",
       "[F' U: [R' D R, U2]]",
       "[U' R' U D: [R D R', U2]]",
       "[U' R' D': [U2, R' D R]]",
@@ -21008,8 +21008,8 @@
   "JDI": {
     "algs": [
       "[R' U D R: [R U' R', D']]",
-      "[R' U' D' R': [U', R' D R]]",
       "[R D R': [R' D2 R, U2]]",
+      "[R' U' D' R': [U', R' D R]]",
       "[U R D: [R D' R', U2]]",
       "[R D R' U' D': [R D R', U2]]",
       "[F: [U' L' U, R2]]",
@@ -26730,8 +26730,8 @@
       "[l2 D': [R' D R, U']]",
       "[R, U r2 D']",
       "[R, U L2 U']",
-      "[U D' R: [R U' R', D]]",
       "[R B R' U: [U, R' D' R]]",
+      "[U D' R: [R U' R', D]]",
       "[z: [D, R U2 R']]",
       "[R' U' D' R: [D, R U R']]",
       "[x: [U L' U', R']]"
@@ -27237,10 +27237,10 @@
       "[D' R D R': [R' D' R, U]]",
       "[D' R D': [R' D R, U]]",
       "[D2 R': [F', R D' R' D]]",
-      "[l U' D: [R D' R', U2]]",
       "[x' U2 D': [R' D R, U']]",
       "[U R' D': [R D R', U2]]",
-      "[D' R' U: [D', R U R']]"
+      "[D' R' U: [D', R U R']]",
+      "[l U' D: [R D' R', U2]]"
     ],
     "buffers": {
       "UFR": [
@@ -29594,11 +29594,11 @@
       "[D' R D R': [U, R' D' R]]",
       "[D' R D': [U, R' D R]]",
       "[D R' D: [F', D' R D R']]",
-      "[l U D: [R D' R', U2]]",
       "[U R' D': [U2, R D R']]",
       "[U' R: [B, R' D R D']]",
       "[D' R' U: [R U R', D']]",
       "[x' D: [R D R', U]]",
+      "[l U D: [R D' R', U2]]",
       "[x' U D': [R' D R, U]]"
     ],
     "buffers": {
@@ -31584,8 +31584,8 @@
       "[U r2 D', R]",
       "[R2 U': [D', R' U R]]",
       "[l2 D': [U', R' D R]]",
-      "[U D' R: [D, R U' R']]",
       "[R B R' U: [R' D' R, U]]",
+      "[U D' R: [D, R U' R']]",
       "[z: [R U2 R', D]]",
       "[x: [R', U L' U']]"
     ],
