@@ -54,8 +54,7 @@
   "BL": {
     "algs": [
       "R' D R D' R' D R U' R' D' R D R' D' R U",
-      "U' R' D' R D R' D' R U R' D R D' R' D R",
-      "U' R' F' R U R' U' R' F D' R U R' D R2"
+      "U' R' D' R D R' D' R U R' D R D' R' D R"
     ],
     "buffers": {
       "UFR": "FUL",
@@ -105,8 +104,8 @@
     "algs": [
       "U' D' R D R' U' R D' R' D R D' R' U R D R' U",
       "U' D R' D R U R' U' R U R' D' R U' R' U R D'",
-      "D' R D R' U2 R D' R' D R D' R' U2 R D R'",
       "U2 R D' R' U R U' R' U R D R' U' R U R' U",
+      "D' R D R' U2 R D' R' D R D' R' U2 R D R'",
       "U R U R' U' R D' R' U R U' R' U R D R' U2",
       "D R U' R' D R U R' U' R U R' D' R U' R' U D'",
       "U D' R D R' U R D' R' D R D' R' U' R D R' U'",
@@ -291,8 +290,8 @@
     "algs": [
       "U' R D' R' U' R D R' D' R D R' U R D' R' U D",
       "U R D' R' U R D R' D' R D R' U' R D' R' U' D",
-      "R D' R' U2 R D R' D' R D R' U2 R D' R' D",
       "U' R U' R' U R D' R' U' R U R' U' R D R' U2",
+      "R D' R' U2 R D R' D' R D R' U2 R D' R' D",
       "D R' U' R U R' D R U' R' U R U' R' D' R U D'",
       "U' D R U R' D R U' R' U R U' R' D' R U R' D'",
       "U2 R D' R' U' R U R' U' R D R' U R U' R' U'",
@@ -850,8 +849,7 @@
       "U R' D R D' R' D R U' R' D' R D R' D' R",
       "R' D' R D R' D' R U R' D R D' R' D R U'",
       "R D R' D' R D R' U' R D' R' D R D' R' U",
-      "U' R D' R' D R D' R' U R D R' D' R D R'",
-      "R' F' R U R' U' R' F D' R U R' D R2 U'"
+      "U' R D' R' D R D' R' U R D R' D' R D R'"
     ],
     "buffers": {
       "UFR": "RUB",
@@ -1148,7 +1146,8 @@
       "R U' R' U R D R' U' R U R' U' R D' R' U",
       "R U R' D' R U' R' U R U' R' D R U R' U'",
       "D R D' R' U' R D R' D' R D R' U R D' R'",
-      "D' R U R' D R D' R' D R U' R' D' R D R'"
+      "D' R U R' D R D' R' D R U' R' D' R D R'",
+      "D R U R' D2 R U' R' U R U' R' D2 R U R' U' D'"
     ],
     "buffers": {
       "UFR": "RDB",
