@@ -21,5 +21,8 @@ export default defineConfig({
     include: ['src/**/*.test.ts'],
     setupFiles: ['src/test/setup.ts'],
     restoreMocks: true,
+    // Its ESM build imports names from a CommonJS package, which only a
+    // bundler accepts; inlining lets the tests run the real library.
+    server: {deps: {inline: [/gan-web-bluetooth/]}},
   },
 })
