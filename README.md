@@ -66,6 +66,10 @@ Go through every selected case exactly once (Alt+R) — a counter shows how many
 
 Connect a Bluetooth smart cube for hands-free scramble tracking. Supported brands: **GAN** (Gen2/Gen3/Gen4, via `gan-web-bluetooth`) and **MoYu / QiYi** (via `btcube-web`). Click the Bluetooth button and pick your cube's brand.
 
+Confirmed working on a real cube (other models of these brands may work too):
+
+- GAN 356 i Carry E
+
 - **Real-time tracking** — completed moves turn green; wrong moves show in red as corrections to undo.
 - **Automatic solved detection** — recognizes when the cube returns to solved after scrambling + solving.
 - **State-based reconciliation** — handles slice moves (M/S/E), out-of-order commuting moves and other noise by comparing the physical cube state against the expected state.
