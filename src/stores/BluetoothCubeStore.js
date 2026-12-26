@@ -547,6 +547,9 @@ export const useBluetoothCubeStore = defineStore('bluetoothCube', () => {
         startLivenessMonitor()
         rememberMac(gattDevice?.name || conn.deviceName, conn.deviceMAC)
         rememberLastCube(gattDevice, 'gan')
+        // Ask for the cube's state first: the library ignores every turn of a
+        // Gen2/Gen3 cube until the cube has reported its state once.
+        try { await conn.sendCubeCommand({type: 'REQUEST_FACELETS'}) } catch (_) {}
         // Ask the cube to report its hardware info and battery level.
         try { await conn.sendCubeCommand({type: 'REQUEST_HARDWARE'}) } catch (_) {}
         try { await conn.sendCubeCommand({type: 'REQUEST_BATTERY'}) } catch (_) {}
