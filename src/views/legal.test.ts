@@ -200,7 +200,7 @@ describe('footer', () => {
   it('links to both legal pages', async () => {
     const wrapper = await mountFooter('/')
     const hrefs = wrapper.findAll('a').map((a) => a.attributes('href'))
-    expect(hrefs).toEqual(['#/imprint', '#/privacy'])
+    expect(hrefs).toEqual(expect.arrayContaining(['#/imprint', '#/privacy']))
   })
 
   it('stays out of the timer, where it would sit in the tap-to-start zone', async () => {

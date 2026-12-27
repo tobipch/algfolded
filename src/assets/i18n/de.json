@@ -351,6 +351,9 @@
       "confusions_title": "Häufigste Verwechslungen",
       "confusion_row": "{executed} statt {asked}"
     },
+    "footer": {
+      "alg_lists": "Algorithmenlisten"
+    },
     "legal": {
       "privacy": "Datenschutz",
       "imprint": "Impressum",

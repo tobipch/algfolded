@@ -44,6 +44,14 @@ user's letter scheme.
 cases, `byId`, the hierarchy `tree`, and case labels. It is the only place the
 rest of the app reads case data from.
 
+### Static algorithm pages
+
+`src/seo/` builds one HTML page per algset and language at build time (via
+`scripts/vite-plugin-seo-pages.mjs`), because the app is one address on hash
+routes and search engines have nothing else to index. A new algset also needs a
+slug in `paths.ts` and texts in `content.ts` (not in the i18n files, which ship
+with the app); published slugs do not change. `/?algset=<id>` opens a set.
+
 ### Stores: who owns what
 
 | Store | Owns |

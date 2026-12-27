@@ -351,6 +351,9 @@
       "confusions_title": "Confusions les plus fréquentes",
       "confusion_row": "{executed} au lieu de {asked}"
     },
+    "footer": {
+      "alg_lists": "Listes d'algorithmes"
+    },
     "legal": {
       "privacy": "Confidentialité",
       "imprint": "Mentions légales",
