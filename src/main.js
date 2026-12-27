@@ -19,6 +19,7 @@ import "bootstrap-icons/font/bootstrap-icons.css"
 import {i18n} from "@/locale"
 
 import {useAlgsetStore} from "@/stores/AlgsetStore"
+import {readTrainLink} from "@/seo/paths"
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -34,4 +35,7 @@ setupAnalytics(router)
 // fills in reactively when the data (a lazy chunk) arrives.
 app.mount('#app')
 const algset = useAlgsetStore(pinia)
-algset.activate(algset.activeId).catch(err => console.error('algset load failed', err))
+// The static algorithm pages link here with the set to practise.
+const trainLink = readTrainLink(window.location.href)
+if (trainLink) window.history.replaceState(window.history.state, '', trainLink.cleaned)
+algset.activate(trainLink?.algsetId ?? algset.activeId).catch(err => console.error('algset load failed', err))

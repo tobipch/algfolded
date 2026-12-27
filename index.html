@@ -8,14 +8,61 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png">
     <meta name="apple-mobile-web-app-title" content="Algfolded">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algfolded: BLD Algorithm Trainer (3-Style, LTCT, Parity)</title>
     <meta name="description"
-          content="Algfolded is a timer-like trainer to learn and practice blindfolded (BLD) speedcubing algorithms — LTCT, 3-twists and commutators. Select cases, practice scrambles, track stats, and create presets."/>
-    <meta name="keywords" content="algfolded, bld, blindfolded, speedcubing, ltct, 3-twists, commutators, comms, algorithms, trainer"/>
+          content="Free trainer for blindfolded (BLD) cubing algorithms: 3-style corner and edge commutators, LTCT, T2C, parity, twists and flips. Works with Bluetooth smart cubes."/>
+    <link rel="canonical" href="https://algfolded.tobip.ch/"/>
     <link rel="manifest" href="/favicons/site.webmanifest"/>
-    <title>Algfolded</title>
+    <meta property="og:type" content="website"/>
+    <meta property="og:site_name" content="Algfolded"/>
+    <meta property="og:title" content="Algfolded: BLD Algorithm Trainer"/>
+    <meta property="og:description" content="Free trainer for blindfolded cubing algorithms: 3-style commutators, LTCT, T2C, parity, twists and flips."/>
+    <meta property="og:url" content="https://algfolded.tobip.ch/"/>
+    <meta property="og:image" content="https://algfolded.tobip.ch/og.png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "name": "Algfolded",
+          "url": "https://algfolded.tobip.ch/"
+        },
+        {
+          "@type": "WebApplication",
+          "name": "Algfolded",
+          "url": "https://algfolded.tobip.ch/",
+          "description": "Trainer for blindfolded (BLD) speedcubing algorithms",
+          "applicationCategory": "EducationalApplication",
+          "operatingSystem": "Any",
+          "inLanguage": ["en", "de", "fr", "it"],
+          "isAccessibleForFree": true,
+          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+          "sameAs": "https://github.com/tobipch/algfolded"
+        }
+      ]
+    }
+    </script>
 </head>
 <body>
 <div id="app"></div>
+<noscript>
+    <h1>Algfolded: trainer for blindfolded cubing algorithms</h1>
+    <p>The trainer needs JavaScript. The algorithm lists work without it:</p>
+    <ul>
+        <li><a href="/algs/corner-commutators/">Corner commutators (3-style)</a></li>
+        <li><a href="/algs/edge-commutators/">Edge commutators (3-style)</a></li>
+        <li><a href="/algs/corner-2-twists/">Corner 2-twists</a></li>
+        <li><a href="/algs/edge-2-flips/">Edge 2-flips</a></li>
+        <li><a href="/algs/3-twists/">Corner 3-twists</a></li>
+        <li><a href="/algs/ltct/">LTCT</a></li>
+        <li><a href="/algs/t2c/">T2C</a></li>
+        <li><a href="/algs/parity/">Parity</a></li>
+    </ul>
+</noscript>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

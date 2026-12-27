@@ -1,5 +1,7 @@
 # Algfolded
 
+**[algfolded.tobip.ch](https://algfolded.tobip.ch/)** · [Algorithm lists](https://algfolded.tobip.ch/algs/)
+
 A timer-based trainer for **blindfolded (BLD) speedcubing algorithms**.
 
 Algfolded is a general BLD **algset** trainer: it hosts several algorithm sets side by side, each with its own cases, scrambles and independent progress. Pick a set, select the cases you want, and drill them with a timer, spaced-repetition-style case selection, per-case notes and optional smart-cube tracking.
@@ -113,6 +115,10 @@ npm run typecheck  # vue-tsc
 ```
 
 **Stack:** Vue 3 (`<script setup>`) · Pinia · vue-router · vue-i18n · Bootstrap 5 · Vite. State is persisted to `localStorage`, namespaced per algset.
+
+### Algorithm pages for search engines
+
+The app is a single address, so `npm run build` also writes a static page per algset and language (`/algs/ltct/`, `/de/algs/ltct/`, ...), plus `sitemap.xml` and `robots.txt`. They are generated from the same data as the app by `scripts/vite-plugin-seo-pages.mjs`; the texts are in `src/seo/content.ts`. A new algset needs a slug in `src/seo/paths.ts` and a text in each language. The dev server does not serve these pages; use `npm run build && npm run preview`.
 
 ### Regenerating algorithm data
 

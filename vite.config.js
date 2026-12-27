@@ -3,11 +3,12 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import jsonRaw from './scripts/vite-plugin-json-raw.mjs'
+import seoPages from './scripts/vite-plugin-seo-pages.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig({
   base: '',
-  plugins: [vue(), jsonRaw()],
+  plugins: [vue(), jsonRaw(), seoPages()],
   // which build a downloaded cube log came from (Vercel sets the commit)
   define: {
     __BUILD_SHA__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'dev'),
