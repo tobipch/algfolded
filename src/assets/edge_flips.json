@@ -366,9 +366,9 @@
     "algs": [
       "L F L' S L F' L' U M' U2 M U S'",
       "U2 L E L' U2 L E' L' S' L2 S L2",
+      "U2 L' E' L U2 L' E L S' L2 S L2",
       "S U' M' U2 M U' L F L' S' L F' L'",
       "S U' M' U2 M U' r U r' S' r U' r'",
-      "U2 L' E' L U2 L' E L S' L2 S L2",
       "S' R' D R S R' D' R S U' M U2 M' U' S'",
       "U2 R S R' U2 R S' R' S' r2 S' r2",
       "U R' S R U' R S' R' U R' S2 R U' R S2 R'",
@@ -743,8 +743,8 @@
   },
   "EY": {
     "algs": [
-      "L E2 L' U' L E2 L2 E L U L' E' L",
       "L' E L U' L' E' L2 E2 L' U L E2 L'",
+      "L E2 L' U' L E2 L2 E L U L' E' L",
       "R' S' R U' R' S R2 S2 R' U R S2 R'",
       "R' U R E2 R2 E R U' R' E' R2 E2",
       "E R2 E2 R U R' E2 R2 E' R' U' R"
@@ -1259,10 +1259,10 @@
       "S' R E' R2 E R S R S' R' S R' E' R E",
       "R E' R S' R2 U2 R E R' U2 R E' R' S R E R'",
       "u L' E L2 E' L2 B2 L S L' B2 L S' u'",
+      "S' R E' R2 E R2 B2 R' S' R B2 R' S2",
       "u E' L' E' L2 E L' E L' E L2 E' L' u'",
       "u L E L2 E' L S' L E L2 E' L' S L2 u'",
-      "E2 L' E' L2 E L' E L' E L2 E' L' E",
-      "S' R E' R2 E R2 B2 R' S' R B2 R' S2"
+      "E2 L' E' L2 E L' E L' E L2 E' L' E"
     ],
     "buffers": {
       "DL": "BL",
@@ -1494,12 +1494,13 @@
       "S L' E L2 E' L' S' L' S L S' L E L' E'",
       "u' E R E R2 E' R E' R E' R2 E R u",
       "u' R E' R2 E R2 B2 R' S' R B2 R' S u",
-      "S' U R' S' R U R' S R2 S2 R' U' R S2 R' U' S",
+      "S L' E L2 E' L2 B2 L S L' B2 L S2",
+      "S L' E L2 E' r' L' U2 r S r' U2 r S2",
       "R' S' R S R2 S' R2 U2 R' E' R U2 R' E S R",
       "D' R' U' M' U2 M U' S R' F' R S' R' F R2 D",
       "u' R' E' R2 E R' S R' E' R2 E R S' R2 u",
       "E2 R E R2 E' R E' R E' R2 E R E'",
-      "S L' E L2 E' L2 B2 L S L' B2 L S2"
+      "S' U R' S' R U R' S R2 S2 R' U' R S2 R' U' S"
     ],
     "buffers": {
       "DR": "BR",
@@ -1523,9 +1524,10 @@
   "QI": {
     "algs": [
       "R U' M' U2 M U' S R' F' R S' R' F",
-      "F' R S R' F R S' U M' U2 M U R'",
       "M' L E' L' U L E L2 E2 L U' L' E2 l",
-      "R' M' S2 R U R' S2 R2 S' R' U' R S r'"
+      "F' R S R' F R S' U M' U2 M U R'",
+      "R' M' S2 R U R' S2 R2 S' R' U' R S r'",
+      "r S' R' U R S R2 S2 R U' R' S2 R M"
     ],
     "buffers": {
       "DF": "FR",
@@ -1630,7 +1632,8 @@
       "R2 E R2 E' R S' R' F2 R S R' F2",
       "F' R S' R' F R U' M' U2 M U' S R'",
       "R U R2 S' R U R' S R2 S2 R' U' R S2 U' R'",
-      "R S' U M' U2 M U R' F' R S R' F"
+      "R S' U M' U2 M U R' F' R S R' F",
+      "F2 R S' R' F2 R S R' E R2 E' R2"
     ],
     "buffers": {
       "FR": "BR",
