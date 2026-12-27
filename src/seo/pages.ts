@@ -54,7 +54,7 @@ const caseTables = (lang: Lang, loaded: LoadedSet): string => {
     else groups.set(c.path[0], [c])
   }
   const withStickers = loaded.cases.some((c) => stickers(loaded, c) !== '')
-  const head = [t.columns.letters, ...(withStickers ? [t.columns.pieces] : []), t.columns.alg]
+  const head = [loaded.set.usesLetterScheme ? t.columns.letters : t.columns.pieces, ...(withStickers ? [t.columns.pieces] : []), t.columns.alg]
 
   const jump = [...groups].map(([g, list]) => `<li><a href="#${g}">${esc(g)}</a> (${list.length})</li>`)
   const tables = [...groups].map(([g, list]) => {
@@ -63,7 +63,6 @@ const caseTables = (lang: Lang, loaded: LoadedSet): string => {
       return `<tr>${cells.map((x) => `<td>${esc(x)}</td>`).join('')}<td class="alg">${esc(c.algs[0] ?? '')}</td></tr>`
     })
     return `<h2 id="${g}">${esc(groupHeading(lang, loaded.set.id, g))}</h2>
-<p>${fill(t.cases, { n: list.length })}</p>
 <table>
 <thead><tr>${head.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
 <tbody>
